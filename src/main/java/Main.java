@@ -30,7 +30,7 @@ public class Main {
                 }
                 break;
             default:
-                System.out.println(command + ": command not found");    
+                System.out.println(command + ": not found");    
                 break;
         }
         main(new String[0]);
