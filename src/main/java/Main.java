@@ -26,11 +26,11 @@ public class Main {
                 if(hs.contains(input.split(" ")[1])) {
                     System.out.println(input.split(" ")[1] + " is a shell builtin");
                 } else {
-                    System.out.println(input.split(" ")[1] + ": command not found");
+                    System.out.println(input.split(" ")[1] + ": not found");
                 }
                 break;
             default:
-                System.out.println(command + ": not found");    
+                System.out.println(command + ": command not found");    
                 break;
         }
         main(new String[0]);
