@@ -9,14 +9,18 @@ public class Main {
         System.out.print("$ ");
         Scanner scanner = new Scanner(System.in);
         String input = scanner.nextLine();
-        if(input.equals("exit")) {
-            System.exit(0);
-        }
-        else if(input.split(" ")[0].equals("echo")) {
-            echo(input.split(" ", 2)[1]);
-        }
-        else{
-        System.out.println(input+": command not found");
+        String command = input.split(" ")[0];
+        switch (command) {
+            case "exit":
+                System.exit(0);
+                break;
+            case "echo":
+                echo(input.split(" ", 2)[1]);
+                break;
+
+            default:
+                System.out.println(command + ": command not found");    
+                break;
         }
         main(new String[0]);
     }
