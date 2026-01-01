@@ -1,3 +1,4 @@
+import java.util.HashSet;
 import java.util.Scanner;
 
 public class Main {
@@ -17,7 +18,16 @@ public class Main {
             case "echo":
                 echo(input.split(" ", 2)[1]);
                 break;
-
+            case "type":
+                HashSet<String> hs=new HashSet<>();
+                hs.add("echo");
+                hs.add("exit");
+                hs.add("type");
+                if(hs.contains(input.split(" ")[1])) {
+                    System.out.println(input.split(" ")[1] + " is a shell builtin");
+                } else {
+                    System.out.println(input.split(" ")[1] + ": command not found");
+                }
             default:
                 System.out.println(command + ": command not found");    
                 break;
