@@ -28,6 +28,7 @@ public class Main {
                 } else {
                     System.out.println(input.split(" ")[1] + ": command not found");
                 }
+                break;
             default:
                 System.out.println(command + ": command not found");    
                 break;
