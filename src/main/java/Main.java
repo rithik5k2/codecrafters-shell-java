@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Scanner;
 
@@ -14,20 +16,56 @@ public class Main {
         System.out.println(arg);
     }
 
+    private static void checkExecutable(String input) {
+        String inputParts[] = input.split(" ");
+        String systempath = System.getenv("PATH");
+        String path[] = (systempath != null) ? systempath.split(File.pathSeparator) : new String[0];
+        try {
+            for (String s : path) {
+                File dir = new File(s);
+                File file = new File(dir, inputParts[0]);
+                if (file.exists() && file.canExecute()) {
+                    ProcessBuilder pb = new ProcessBuilder(inputParts);
+                    pb.inheritIO().start().waitFor();
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            System.out.println(inputParts[0] + ": command not found");
+            return;
+        }
+
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.print("$ ");
         Scanner scanner = new Scanner(System.in);
         String input = scanner.nextLine();
-        String command = input.split(" ")[0];
+
+        if (input.trim().isEmpty()) {
+            main(new String[0]);
+            return;
+        }
+
+        String[] inputParts = input.split(" ");
+        String command = inputParts[0];
+
         switch (command) {
             case "exit":
                 System.exit(0);
                 break;
+
             case "echo":
-                echo(input.split(" ", 2)[1]);
+                if (inputParts.length > 1) {
+                    echo(input.substring(command.length() + 1));
+                }
                 break;
+
             case "type":
-                String com1 = input.split(" ")[1];
+                if (inputParts.length < 2)
+                    break;
+
+                String com1 = inputParts[1];
 
                 if (hs.contains(com1)) {
                     System.out.println(com1 + " is a shell builtin");
@@ -36,10 +74,8 @@ public class Main {
                     String[] paths = (path == null) ? new String[0] : path.split(File.pathSeparator);
 
                     boolean found = false;
-
                     for (String s : paths) {
-                        File dir = new File(s);
-                        File file = new File(dir, com1);
+                        File file = new File(s, com1);
                         if (file.exists() && file.canExecute()) {
                             System.out.println(com1 + " is " + file.getAbsolutePath());
                             found = true;
@@ -54,9 +90,11 @@ public class Main {
                 break;
 
             default:
-                System.out.println(command + ": command not found");
+                checkExecutable(input);
                 break;
         }
+
         main(new String[0]);
     }
+
 }
