@@ -34,7 +34,7 @@ public class Main {
             System.out.println(inputParts[0] + ": command not found");
             return;
         }
-
+        System.out.println(inputParts[0] + ": command not found");
     }
 
     public static void main(String[] args) throws Exception {
