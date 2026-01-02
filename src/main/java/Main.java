@@ -10,6 +10,7 @@ public class Main {
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
+        hs.add("pwd");
     }
 
     private static void echo(String arg) {
@@ -60,7 +61,9 @@ public class Main {
                     echo(input.substring(command.length() + 1));
                 }
                 break;
-
+            case "pwd":
+                System.out.println(System.getProperty("user.dir"));
+                break;
             case "type":
                 if (inputParts.length < 2)
                     break;
