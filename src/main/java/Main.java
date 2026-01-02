@@ -53,6 +53,9 @@ public class Main {
                 }
                 break;
 
+            default:
+                System.out.println(command + ": command not found");
+                break;
         }
         main(new String[0]);
     }
