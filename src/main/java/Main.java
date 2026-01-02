@@ -38,7 +38,8 @@ public class Main {
                     boolean found = false;
 
                     for (String s : paths) {
-                        File file = new File(s, com1);
+                        File dir = new File(s);
+                        File file = new File(dir, com1);
                         if (file.exists() && file.canExecute()) {
                             System.out.println(com1 + " is " + file.getAbsolutePath());
                             found = true;
