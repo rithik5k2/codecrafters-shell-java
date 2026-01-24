@@ -7,7 +7,7 @@ import java.util.Scanner;
 
 public class Main {
     static HashSet<String> hs = new HashSet<>();
-    static Path currentDirectory = Path.of(System.getProperty("user.dir"));
+    static Path currentDirectory;
     static {
         hs.add("echo");
         hs.add("exit");
@@ -46,6 +46,9 @@ public class Main {
         System.out.print("$ ");
         Scanner scanner = new Scanner(System.in);
         String input = scanner.nextLine();
+        if (currentDirectory == null) {
+            currentDirectory = Path.of(".").toAbsolutePath().normalize();
+        }
 
         if (input.trim().isEmpty()) {
             main(new String[0]);
@@ -70,12 +73,11 @@ public class Main {
                 break;
             case "cd":
                 Path newDirectory;
-                if (inputParts.length < 2) { 
+                if (inputParts.length < 2) {
                     newDirectory = Path.of(System.getProperty("user.home"));
-                } else if(inputParts[1].equals("~")) {
+                } else if (inputParts[1].equals("~")) {
                     newDirectory = Path.of(System.getProperty("user.home"));
-                }
-                else if (inputParts[1].startsWith("~")) {
+                } else if (inputParts[1].startsWith("~")) {
                     String home = System.getProperty("user.home");
                     String relativePath = inputParts[1].substring(1);
                     newDirectory = Path.of(home, relativePath);
