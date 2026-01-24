@@ -19,34 +19,7 @@ public class Main {
 
     // --------- ECHO (single-quote aware) ---------
     private static void echo(String arg) {
-        StringBuilder sb = new StringBuilder();
-        boolean inSingleQuotes = false;
-        boolean lastWasSpace = false;
-
-        for (int i = 0; i < arg.length(); i++) {
-            char ch = arg.charAt(i);
-
-            if (ch == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-            } else {
-                if (inSingleQuotes) {
-                    sb.append(ch);
-                    lastWasSpace = false;
-                } else {
-                    if (Character.isWhitespace(ch)) {
-                        if (!lastWasSpace) {
-                            sb.append(' ');
-                            lastWasSpace = true;
-                        }
-                    } else {
-                        sb.append(ch);
-                        lastWasSpace = false;
-                    }
-                }
-            }
-        }
-
-        System.out.println(sb.toString().trim());
+        System.out.println(arg);
     }
 
     // --------- EXECUTE EXTERNAL COMMANDS ---------
@@ -132,11 +105,7 @@ public class Main {
                     System.exit(0);
 
                 case "echo":
-                    if (inputParts.length > 1) {
-                        echo(input.substring(command.length() + 1));
-                    } else {
-                        System.out.println();
-                    }
+                    echo(String.join(" ", Arrays.copyOfRange(inputParts, 1, inputParts.length)));
                     break;
 
                 case "pwd":
