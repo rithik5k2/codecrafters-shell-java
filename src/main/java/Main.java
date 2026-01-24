@@ -71,9 +71,11 @@ public class Main {
             case "cd":
                 Path newDirectory;
                 if (inputParts.length < 2) { 
-                    
                     newDirectory = Path.of(System.getProperty("user.home"));
-                } else if (inputParts[1].startsWith("~")) {
+                } else if(inputParts[1].equals("~")) {
+                    newDirectory = Path.of(System.getProperty("user.home"));
+                }
+                else if (inputParts[1].startsWith("~")) {
                     String home = System.getProperty("user.home");
                     String relativePath = inputParts[1].substring(1);
                     newDirectory = Path.of(home, relativePath);
