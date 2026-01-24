@@ -17,7 +17,34 @@ public class Main {
     }
 
     private static void echo(String arg) {
-        System.out.println(arg);
+        StringBuilder sb = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean lastWasSpace = false;
+
+        for (int i = 0; i < arg.length(); i++) {
+            char ch = arg.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuotes = !inSingleQuotes; // toggle quote mode
+            } else {
+                if (inSingleQuotes) {
+                    sb.append(ch); // preserve everything inside quotes
+                    lastWasSpace = false;
+                } else {
+                    if (Character.isWhitespace(ch)) {
+                        if (!lastWasSpace) { // collapse multiple spaces
+                            sb.append(' ');
+                            lastWasSpace = true;
+                        }
+                    } else {
+                        sb.append(ch);
+                        lastWasSpace = false;
+                    }
+                }
+            }
+        }
+
+        System.out.println(sb.toString().trim());
     }
 
     private static void checkExecutable(String input) {
