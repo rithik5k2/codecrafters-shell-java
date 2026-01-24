@@ -51,7 +51,7 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'') {
+                    if (ch == '\'' || ch == '\"') {
                         state = State.IN_SINGLE_QUOTE;
                     } else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
@@ -64,7 +64,7 @@ public class Main {
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'') {
+                    if (ch == '\'' || ch == '\"') {
                         state = State.NORMAL;
                     } else {
                         current.append(ch);
