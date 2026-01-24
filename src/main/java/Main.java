@@ -62,7 +62,16 @@ public class Main {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
-                    } else {
+                    } else if (ch == '\\') {
+                        if (i + 1 < input.length()) {
+                            char next = input.charAt(i + 1);
+                            current.append(next); // \x → x
+                            i++; // consume next char
+                        } else {
+                            current.append(ch); // backslash at end → keep it
+                        }
+                    }
+                    else {
                         current.append(ch);
                     }
                     break;
