@@ -1,11 +1,13 @@
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Scanner;
 
 public class Main {
     static HashSet<String> hs = new HashSet<>();
+    static Path currentDirectory = Path.of(System.getProperty("user.dir"));
     static {
         hs.add("echo");
         hs.add("exit");
@@ -27,6 +29,7 @@ public class Main {
                 File file = new File(dir, inputParts[0]);
                 if (file.exists() && file.canExecute()) {
                     ProcessBuilder pb = new ProcessBuilder(inputParts);
+                    pb.directory(currentDirectory.toFile());
                     pb.inheritIO().start().waitFor();
                     return;
                 }
@@ -62,7 +65,26 @@ public class Main {
                 }
                 break;
             case "pwd":
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory.toAbsolutePath());
+                break;
+            case "cd":
+                Path newDirectory;
+                if (inputParts.length < 2) {
+                    newDirectory = Path.of(System.getProperty("user.home"));
+                } else if (inputParts[1].startsWith("~")) {
+                    String home = System.getProperty("user.home");
+                    String relativePath = inputParts[1].substring(1);
+                    newDirectory = Path.of(home, relativePath);
+                    newDirectory = newDirectory.normalize();
+                } else {
+                    Path inputPath = Path.of(inputParts[1]);
+                    newDirectory = inputPath.isAbsolute() ? inputPath : currentDirectory.resolve(inputPath).normalize();
+                }
+                if (newDirectory.toFile().exists() && newDirectory.toFile().isDirectory()) {
+                    currentDirectory = newDirectory;
+                } else {
+                    System.out.println("cd: " + inputParts[1] + ": No such file or directory");
+                }
                 break;
             case "type":
                 if (inputParts.length < 2)
