@@ -78,14 +78,13 @@ public class Main {
                 case IN_DOUBLE_QUOTE:
                     if (ch == '"') {
                         state = State.NORMAL;
-                    } else if (ch == '\\' && i + 1 < input.length()) {
+                    } else if (ch == '\\' && i + 1 < input.length()-1) {
                         char next = input.charAt(i + 1);
 
                         if (next == '"' || next == '\\') {
                             current.append(next); // \" → " \\ → \
                             i++; // consume next char
                         } else {
-                            current.append(ch); // keep backslash
                             current.append(next); // keep next char too
                             i++; // consume next char
                         }
