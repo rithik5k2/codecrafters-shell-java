@@ -78,15 +78,20 @@ public class Main {
                 case IN_DOUBLE_QUOTE:
                     if (ch == '"') {
                         state = State.NORMAL;
-                    } else if (ch == '\\' && i + 1 < input.length()-1) {
-                        char next = input.charAt(i + 1);
+                    } else if (ch == '\\') {
+                        if (i + 1 < input.length()) {
+                            char next = input.charAt(i + 1);
 
-                        if (next == '"' || next == '\\') {
-                            current.append(next); // \" → " \\ → \
-                            i++; // consume next char
+                            if (next == '"' || next == '\\') {
+                                current.append(next); // \" → " \\ → \
+                                i++; // consume next char
+                            } else {
+                                current.append(ch); // keep backslash
+                                current.append(next); // keep next char
+                                i++; // consume next char
+                            }
                         } else {
-                            current.append(next); // keep next char too
-                            i++; // consume next char
+                            current.append(ch); // backslash at end → keep it
                         }
                     } else {
                         current.append(ch);
