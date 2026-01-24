@@ -40,7 +40,7 @@ public class Main {
         NORMAL,
         IN_SINGLE_QUOTE,
         IN_DOUBLE_QUOTE,
-        AFTERR_BACKSLASH
+        AFTER_BACKSLASH
     }
 
     static String[] tokenizeInput(String input) {
@@ -53,10 +53,7 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if(ch=='\\' && i + 1 < input.length()) {
-                        i++;
-                        current.append(input.charAt(i));
-                    } else if (ch == '\'') {
+                    if (ch == '\'') {
                         state = State.IN_SINGLE_QUOTE;
                     } else if (ch == '"') {
                         state = State.IN_DOUBLE_QUOTE;
@@ -81,6 +78,15 @@ public class Main {
                 case IN_DOUBLE_QUOTE:
                     if (ch == '"') {
                         state = State.NORMAL;
+                    } else if (ch == '\\' && i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+
+                        if (next == '"' || next == '\\') {
+                            current.append(next); // \" → " , \\ → \
+                            i++; // skip next char
+                        } else {
+                            current.append(ch); // keep backslash literal
+                        }
                     } else {
                         current.append(ch);
                     }
