@@ -47,7 +47,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         String input = scanner.nextLine();
         if (currentDirectory == null) {
-            currentDirectory = Path.of(".");
+            currentDirectory = Path.of(".").toAbsolutePath().normalize();
         }
 
         if (input.trim().isEmpty()) {
@@ -74,11 +74,11 @@ public class Main {
             case "cd":
                 Path newDirectory;
                 if (inputParts.length < 2) {
-                    newDirectory = Path.of(System.getProperty("user.home"));
+                    newDirectory = Path.of(System.getenv("HOME"));
                 } else if (inputParts[1].equals("~")) {
-                    newDirectory = Path.of(System.getProperty("user.home"));
+                    newDirectory = Path.of(System.getenv("HOME"));
                 } else if (inputParts[1].startsWith("~")) {
-                    String home = System.getProperty("user.home");
+                    String home = System.getenv("HOME");
                     String relativePath = inputParts[1].substring(1);
                     newDirectory = Path.of(home, relativePath);
                     newDirectory = newDirectory.normalize();
