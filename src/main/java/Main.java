@@ -70,7 +70,8 @@ public class Main {
                 break;
             case "cd":
                 Path newDirectory;
-                if (inputParts.length < 2) {
+                if (inputParts.length < 2) { 
+                    
                     newDirectory = Path.of(System.getProperty("user.home"));
                 } else if (inputParts[1].startsWith("~")) {
                     String home = System.getProperty("user.home");
