@@ -13,6 +13,7 @@ public class Main {
         hs.add("exit");
         hs.add("type");
         hs.add("pwd");
+        hs.add("cd");
     }
 
     private static void echo(String arg) {
