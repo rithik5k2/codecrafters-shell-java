@@ -82,10 +82,12 @@ public class Main {
                         char next = input.charAt(i + 1);
 
                         if (next == '"' || next == '\\') {
-                            current.append(next); // \" → " , \\ → \
-                            i++; // skip next char
+                            current.append(next); // \" → " \\ → \
+                            i++; // consume next char
                         } else {
-                            current.append(ch); // keep backslash literal
+                            current.append(ch); // keep backslash
+                            current.append(next); // keep next char too
+                            i++; // consume next char
                         }
                     } else {
                         current.append(ch);
@@ -94,7 +96,9 @@ public class Main {
             }
         }
 
-        if (current.length() > 0) {
+        if (current.length() > 0)
+
+        {
             tokens.add(current.toString());
         }
 
