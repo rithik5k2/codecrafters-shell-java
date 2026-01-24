@@ -18,20 +18,82 @@ public class Main {
     }
 
     // --------- ECHO (single-quote aware) ---------
+    static void executeEchoWithRedirection(String[] tokens) {
+        int redirectIndex = -1;
+
+        for (int i = 0; i < tokens.length; i++) {
+            if (tokens[i].equals(">") || tokens[i].equals("1>")) {
+                redirectIndex = i;
+                break;
+            }
+        }
+
+        if (redirectIndex == -1) {
+            // No redirection → normal echo
+            if (tokens.length <= 1) {
+                System.out.println();
+            } else {
+                echo(String.join(" ", Arrays.copyOfRange(tokens, 1, tokens.length)));
+            }
+            return;
+        }
+
+        if (redirectIndex + 1 >= tokens.length) {
+            System.out.println("syntax error: no file after >");
+            return;
+        }
+
+        String outputFile = tokens[redirectIndex + 1];
+        String content = String.join(" ",
+                Arrays.copyOfRange(tokens, 1, redirectIndex));
+
+        try (java.io.FileWriter fw = new java.io.FileWriter(outputFile, false)) {
+            fw.write(content);
+        } catch (Exception e) {
+            System.out.println("echo: error writing file");
+        }
+    }
+
     private static void echo(String arg) {
         System.out.println(arg);
     }
 
     // --------- EXECUTE EXTERNAL COMMANDS ---------
-    private static void checkExecutable(String input) {
-        String[] inputParts = tokenizeInput(input);
-
+    static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(inputParts);
+            int redirectIndex = -1;
+
+            for (int i = 0; i < tokens.length; i++) {
+                if (tokens[i].equals(">") || tokens[i].equals("1>")) {
+                    redirectIndex = i;
+                    break;
+                }
+            }
+
+            if (redirectIndex == -1) {
+                // No redirection → normal execution
+                ProcessBuilder pb = new ProcessBuilder(tokens);
+                pb.directory(currentDirectory.toFile());
+                pb.inheritIO().start().waitFor();
+                return;
+            }
+
+            if (redirectIndex + 1 >= tokens.length) {
+                System.out.println("syntax error: no file after >");
+                return;
+            }
+
+            String outputFile = tokens[redirectIndex + 1];
+            String[] commandTokens = Arrays.copyOfRange(tokens, 0, redirectIndex);
+
+            ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
-            pb.inheritIO().start().waitFor();
+            pb.redirectOutput(new File(outputFile));
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            pb.start().waitFor();
+
         } catch (Exception e) {
-            System.out.println(inputParts[0] + ": command not found");
+            System.out.println(tokens[0] + ": command not found");
         }
     }
 
@@ -40,7 +102,6 @@ public class Main {
         NORMAL,
         IN_SINGLE_QUOTE,
         IN_DOUBLE_QUOTE,
-        AFTER_BACKSLASH
     }
 
     static String[] tokenizeInput(String input) {
@@ -57,6 +118,19 @@ public class Main {
                         state = State.IN_SINGLE_QUOTE;
                     } else if (ch == '"') {
                         state = State.IN_DOUBLE_QUOTE;
+                    } else if (ch == '1' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("1>");
+                        i++;
+                    } else if (ch == '>') {
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add(">");
                     } else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -65,13 +139,12 @@ public class Main {
                     } else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
-                            current.append(next); // \x → x
-                            i++; // consume next char
+                            current.append(next);
+                            i++;
                         } else {
-                            current.append(ch); // backslash at end → keep it
+                            current.append(ch);
                         }
-                    }
-                    else {
+                    } else {
                         current.append(ch);
                     }
                     break;
@@ -143,7 +216,7 @@ public class Main {
                     System.exit(0);
 
                 case "echo":
-                    echo(String.join(" ", Arrays.copyOfRange(inputParts, 1, inputParts.length)));
+                    executeEchoWithRedirection(inputParts);
                     break;
 
                 case "pwd":
@@ -202,7 +275,7 @@ public class Main {
                     break;
 
                 default:
-                    checkExecutable(input);
+                    executeWithRedirection(inputParts, currentDirectory);
                     break;
             }
         }
