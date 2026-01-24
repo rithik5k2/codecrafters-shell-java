@@ -47,7 +47,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         String input = scanner.nextLine();
         if (currentDirectory == null) {
-            currentDirectory = Path.of(".").toAbsolutePath().normalize();
+            currentDirectory = Path.of(".");
         }
 
         if (input.trim().isEmpty()) {
