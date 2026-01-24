@@ -38,7 +38,8 @@ public class Main {
     // --------- SINGLE-QUOTE TOKENIZER ---------
     enum State {
         NORMAL,
-        IN_SINGLE_QUOTE
+        IN_SINGLE_QUOTE,
+        IN_DOUBLE_QUOTE
     }
 
     static String[] tokenizeInput(String input) {
@@ -51,8 +52,10 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'' || ch == '\"') {
+                    if (ch == '\'') {
                         state = State.IN_SINGLE_QUOTE;
+                    } else if (ch == '"') {
+                        state = State.IN_DOUBLE_QUOTE;
                     } else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -64,7 +67,15 @@ public class Main {
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'' || ch == '\"') {
+                    if (ch == '\'') {
+                        state = State.NORMAL;
+                    } else {
+                        current.append(ch);
+                    }
+                    break;
+
+                case IN_DOUBLE_QUOTE:
+                    if (ch == '"') {
                         state = State.NORMAL;
                     } else {
                         current.append(ch);
