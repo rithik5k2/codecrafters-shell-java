@@ -49,6 +49,7 @@ public class Main {
 
         try (java.io.FileWriter fw = new java.io.FileWriter(outputFile, false)) {
             fw.write(content);
+            fw.write(System.lineSeparator()); // <-- add this
         } catch (Exception e) {
             System.out.println("echo: error writing file");
         }
