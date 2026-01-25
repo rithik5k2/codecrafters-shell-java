@@ -29,7 +29,8 @@ class Trie {
         TrieNode node = root;
 
         for (char ch : prefix.toCharArray()) {
-            if (!node.children.containsKey(ch)) return null;
+            if (!node.children.containsKey(ch))
+                return null;
             node = node.children.get(ch);
         }
 
@@ -41,8 +42,7 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry =
-                        node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -70,13 +70,13 @@ class BuiltinCompleter implements Completer {
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
             candidates.add(new Candidate(
-                    completed + " ",   // inserted text
-                    completed,         // display text
+                    completed + " ", // inserted text
+                    completed, // display text
                     null,
                     null,
                     null,
                     null,
-                    false              // 🚫 disable escaping (fixes echo\ )
+                    false // 🚫 disable escaping (fixes echo\ )
             ));
         }
     }
@@ -179,24 +179,9 @@ public class Main {
             else if (errIndex != -1)
                 cutIndex = errIndex;
 
-            if (cutIndex == -1) {
-                // 🔧 resolve local executable
-                if (!tokens[0].contains(File.separator)) {
-                    File local = currentDirectory.resolve(tokens[0]).toFile();
-                    if (local.exists() && local.canExecute()) {
-                        tokens[0] = local.getAbsolutePath();
-                    }
-                }
+            String[] commandTokens = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
 
-                ProcessBuilder pb = new ProcessBuilder(tokens);
-                pb.directory(currentDirectory.toFile());
-                pb.inheritIO();
-                pb.start().waitFor();
-                return;
-            }
-
-            String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
-
+            // Resolve local executable
             if (!commandTokens[0].contains(File.separator)) {
                 File local = currentDirectory.resolve(commandTokens[0]).toFile();
                 if (local.exists() && local.canExecute()) {
@@ -207,27 +192,36 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
 
+            // -------- STDOUT --------
             if (outIndex != -1) {
                 File outFile = new File(tokens[outIndex + 1]);
-                if (tokens[outIndex].endsWith(">>"))
+                if (tokens[outIndex].endsWith(">>")) {
                     pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
-                else
+                } else {
                     pb.redirectOutput(outFile);
+                }
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
+            // -------- STDERR --------
             if (errIndex != -1) {
                 File errFile = new File(tokens[errIndex + 1]);
-                if (tokens[errIndex].endsWith(">>"))
+                if (tokens[errIndex].endsWith(">>")) {
                     pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
-                else
+                } else {
                     pb.redirectError(errFile);
+                }
             } else {
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                // ⚠️ CRITICAL FIX:
+                // Only inherit stderr if NO stdout redirection
+                if (outIndex == -1) {
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                }
             }
 
-            pb.start().waitFor();
+            Process p = pb.start();
+            p.waitFor();
 
         } catch (Exception e) {
             System.out.println(tokens[0] + ": command not found");
@@ -236,7 +230,9 @@ public class Main {
 
     /* ================= TOKENIZER ================= */
 
-    enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
+    enum State {
+        NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE
+    }
 
     static String[] tokenizeInput(String input) {
         State state = State.NORMAL;
@@ -248,8 +244,10 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'') state = State.IN_SINGLE_QUOTE;
-                    else if (ch == '"') state = State.IN_DOUBLE_QUOTE;
+                    if (ch == '\'')
+                        state = State.IN_SINGLE_QUOTE;
+                    else if (ch == '"')
+                        state = State.IN_DOUBLE_QUOTE;
                     else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -259,31 +257,40 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else current.append(ch);
-                    } else current.append(ch);
+                        } else
+                            current.append(ch);
+                    } else
+                        current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'') state = State.NORMAL;
-                    else current.append(ch);
+                    if (ch == '\'')
+                        state = State.NORMAL;
+                    else
+                        current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
-                    if (ch == '"') state = State.NORMAL;
+                    if (ch == '"')
+                        state = State.NORMAL;
                     else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
                                 current.append(next);
                                 i++;
-                            } else current.append('\\');
-                        } else current.append('\\');
-                    } else current.append(ch);
+                            } else
+                                current.append('\\');
+                        } else
+                            current.append('\\');
+                    } else
+                        current.append(ch);
                     break;
             }
         }
 
-        if (current.length() > 0) tokens.add(current.toString());
+        if (current.length() > 0)
+            tokens.add(current.toString());
         return tokens.toArray(new String[0]);
     }
 
