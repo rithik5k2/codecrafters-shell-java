@@ -24,7 +24,7 @@ public class Main {
         for (int i = 0; i < tokens.length; i++) {
             if (tokens[i].equals(">") || tokens[i].equals("1>")
                     || tokens[i].equals(">>") || tokens[i].equals("1>>")
-                    || tokens[i].equals("2>")) {
+                    || tokens[i].equals("2>") || tokens[i].equals("2>>")) {
                 redirectIndex = i;
                 operator = tokens[i];
                 break;
@@ -84,6 +84,19 @@ public class Main {
             System.out.println(content);
             return;
         }
+        // ---------- STDERR append (2>>) ----------
+        if (operator.equals("2>>")) {
+            try (java.io.FileWriter fw = new java.io.FileWriter(file, true)) {
+                // append-create stderr file (even though echo produces no stderr)
+            } catch (Exception e) {
+                System.out.println("echo: error writing file");
+            }
+
+            // echo still prints to stdout
+            System.out.println(content);
+            return;
+        }
+
     }
 
     private static void echo(String arg) {
@@ -100,7 +113,7 @@ public class Main {
                 if (tokens[i].equals(">") || tokens[i].equals("1>")
                         || tokens[i].equals(">>") || tokens[i].equals("1>>")) {
                     outIndex = i;
-                } else if (tokens[i].equals("2>")) {
+                } else if (tokens[i].equals("2>") || tokens[i].equals("2>>")) {
                     errIndex = i;
                 }
             }
@@ -150,7 +163,14 @@ public class Main {
                     System.out.println("syntax error: no file after 2>");
                     return;
                 }
-                pb.redirectError(new File(tokens[errIndex + 1]));
+
+                File errFile = new File(tokens[errIndex + 1]);
+
+                if (tokens[errIndex].equals("2>>")) {
+                    pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
+                } else {
+                    pb.redirectError(errFile);
+                }
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
@@ -198,16 +218,17 @@ public class Main {
                         i += 2;
                     }
 
-                    // ---- 1> ----
-                    else if (ch == '1' && i + 1 < input.length()
-                            && input.charAt(i + 1) == '>') {
+                    // ---- 2>> ----
+                    else if (ch == '2' && i + 2 < input.length()
+                            && input.charAt(i + 1) == '>'
+                            && input.charAt(i + 2) == '>') {
 
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
-                        tokens.add("1>");
-                        i++;
+                        tokens.add("2>>");
+                        i += 2;
                     }
 
                     // ---- >> ----
@@ -219,6 +240,18 @@ public class Main {
                             current.setLength(0);
                         }
                         tokens.add(">>");
+                        i++;
+                    }
+
+                    // ---- 1> ----
+                    else if (ch == '1' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("1>");
                         i++;
                     }
 
