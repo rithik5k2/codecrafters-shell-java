@@ -413,11 +413,17 @@ public class Main {
             String input = scanner.nextLine();
 
             // Simulate TAB press: tester sends a literal '\t'
-            if (input.contains("\t")) {
+            // Detect TAB key (ASCII 9)
+            if (input.indexOf('\t') != -1) {
+
+                // Remove all tab characters
                 input = input.replace("\t", "");
+
                 String completed = handleTabCompletion(input);
-                System.out.print("\r$ " + completed);
-                System.out.flush();
+
+                // Print completed line exactly as expected
+                System.out.println("$ " + completed);
+
                 continue;
             }
 
