@@ -76,7 +76,7 @@ class BuiltinCompleter implements Completer {
                     null,
                     null,
                     null,
-                    false // 🚫 disable escaping (fixes echo\ )
+                    true // complete the word
             ));
         }
     }
@@ -331,6 +331,7 @@ public class Main {
 
         reader.setOpt(LineReader.Option.DISABLE_EVENT_EXPANSION);
         reader.setOpt(LineReader.Option.COMPLETE_IN_WORD);
+        reader.setOpt(LineReader.Option.AUTO_FRESH_LINE);
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
