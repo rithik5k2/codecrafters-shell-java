@@ -182,11 +182,32 @@ public class Main {
             String[] commandTokens = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
 
             // Resolve local executable
-            if (!commandTokens[0].contains(File.separator)) {
-                File local = currentDirectory.resolve(commandTokens[0]).toFile();
-                if (local.exists() && local.canExecute()) {
-                    commandTokens[0] = local.getAbsolutePath();
+            // Resolve executable (local + PATH)
+            String cmd = commandTokens[0];
+            File resolved = null;
+
+            // 1️⃣ Local file
+            File local = currentDirectory.resolve(cmd).toFile();
+            if (local.exists() && local.canExecute()) {
+                resolved = local;
+            }
+
+            // 2️⃣ Search PATH
+            if (resolved == null) {
+                String path = System.getenv("PATH");
+                if (path != null) {
+                    for (String dir : path.split(File.pathSeparator)) {
+                        File f = new File(dir, cmd);
+                        if (f.exists() && f.canExecute()) {
+                            resolved = f;
+                            break;
+                        }
+                    }
                 }
+            }
+
+            if (resolved != null) {
+                commandTokens[0] = resolved.getAbsolutePath();
             }
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
