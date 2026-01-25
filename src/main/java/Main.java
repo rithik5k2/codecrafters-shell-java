@@ -57,8 +57,6 @@ public class Main {
             }
             return;
         }
-
-        // stderr redirection (2>) → echo has no stderr, so just print stdout
         if (tokens[redirectIndex].equals("2>")) {
             if (redirectIndex + 1 >= tokens.length) {
                 System.out.println("syntax error: no file after 2>");
@@ -67,9 +65,8 @@ public class Main {
 
             String errorFile = tokens[redirectIndex + 1];
 
-            try {
-                // Create / truncate stderr file (even though echo produces no stderr)
-                new java.io.FileWriter(errorFile, false).close();
+            try (java.io.FileWriter fw = new java.io.FileWriter(errorFile, false)) {
+                // just create / truncate the file
             } catch (Exception e) {
                 System.out.println("echo: error writing file");
             }
@@ -78,7 +75,6 @@ public class Main {
             System.out.println(content);
             return;
         }
-
     }
 
     private static void echo(String arg) {
@@ -111,7 +107,8 @@ public class Main {
                 // No redirection → normal execution
                 ProcessBuilder pb = new ProcessBuilder(tokens);
                 pb.directory(currentDirectory.toFile());
-                pb.inheritIO().start().waitFor();
+                pb.inheritIO();
+                pb.start().waitFor();
                 return;
             }
 
@@ -119,6 +116,9 @@ public class Main {
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
+
+            // ✅ Keep stdout unless explicitly redirected
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
             if (outIndex != -1) {
                 if (outIndex + 1 >= tokens.length) {
