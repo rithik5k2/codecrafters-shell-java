@@ -300,7 +300,7 @@ public class Main {
         Terminal terminal = TerminalBuilder.builder().system(true).build();
 
         DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]); // 🚨 critical
+        parser.setEscapeChars(new char[0]); // critical
 
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
@@ -309,8 +309,7 @@ public class Main {
                 .build();
 
         reader.setOpt(LineReader.Option.DISABLE_EVENT_EXPANSION);
-        reader.setOpt(LineReader.Option.AUTO_FRESH_LINE);
-        reader.setOpt(LineReader.Option.HISTORY_IGNORE_SPACE);
+        reader.setOpt(LineReader.Option.COMPLETE_IN_WORD);
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
@@ -323,12 +322,6 @@ public class Main {
                 continue;
             } catch (EndOfFileException e) {
                 break;
-            }
-
-            // 🔥 Force redraw after TAB so Codecrafters sees it
-            Buffer buffer = reader.getBuffer();
-            if (buffer != null && buffer.length() > 0 && input.equals(buffer.toString())) {
-                System.out.println("$ " + buffer.toString());
             }
 
             if (input.trim().isEmpty())
@@ -401,4 +394,5 @@ public class Main {
             }
         }
     }
+
 }
