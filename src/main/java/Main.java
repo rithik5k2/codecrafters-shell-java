@@ -62,16 +62,26 @@ public class Main {
     // --------- EXECUTE EXTERNAL COMMANDS ---------
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
-            int redirectIndex = -1;
+            int outIndex = -1;
+            int errIndex = -1;
 
             for (int i = 0; i < tokens.length; i++) {
                 if (tokens[i].equals(">") || tokens[i].equals("1>")) {
-                    redirectIndex = i;
-                    break;
+                    outIndex = i;
+                } else if (tokens[i].equals("2>")) {
+                    errIndex = i;
                 }
             }
 
-            if (redirectIndex == -1) {
+            int cutIndex = -1;
+            if (outIndex != -1 && errIndex != -1)
+                cutIndex = Math.min(outIndex, errIndex);
+            else if (outIndex != -1)
+                cutIndex = outIndex;
+            else if (errIndex != -1)
+                cutIndex = errIndex;
+
+            if (cutIndex == -1) {
                 // No redirection → normal execution
                 ProcessBuilder pb = new ProcessBuilder(tokens);
                 pb.directory(currentDirectory.toFile());
@@ -79,18 +89,29 @@ public class Main {
                 return;
             }
 
-            if (redirectIndex + 1 >= tokens.length) {
-                System.out.println("syntax error: no file after >");
-                return;
-            }
-
-            String outputFile = tokens[redirectIndex + 1];
-            String[] commandTokens = Arrays.copyOfRange(tokens, 0, redirectIndex);
+            String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
-            pb.redirectOutput(new File(outputFile));
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+            if (outIndex != -1) {
+                if (outIndex + 1 >= tokens.length) {
+                    System.out.println("syntax error: no file after >");
+                    return;
+                }
+                pb.redirectOutput(new File(tokens[outIndex + 1]));
+            }
+
+            if (errIndex != -1) {
+                if (errIndex + 1 >= tokens.length) {
+                    System.out.println("syntax error: no file after 2>");
+                    return;
+                }
+                pb.redirectError(new File(tokens[errIndex + 1]));
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
+
             pb.start().waitFor();
 
         } catch (Exception e) {
@@ -125,6 +146,13 @@ public class Main {
                             current.setLength(0);
                         }
                         tokens.add("1>");
+                        i++;
+                    } else if (ch == '2' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("2>");
                         i++;
                     } else if (ch == '>') {
                         if (current.length() > 0) {
