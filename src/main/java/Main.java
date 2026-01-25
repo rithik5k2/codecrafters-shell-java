@@ -213,14 +213,13 @@ public class Main {
                     pb.redirectError(errFile);
                 }
             } else {
-                // ⚠️ IMPORTANT: inherit stderr only if NOT redirecting stdout
-                if (outIndex == -1) {
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                }
+                // 🔴 CRITICAL FIX:
+                // Always inherit stderr unless 2> or 2>> is used
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
             Process p = pb.start();
-            p.waitFor(); // ⬅️ ensures stderr prints BEFORE next prompt
+            p.waitFor(); // ensure output finishes BEFORE next prompt
 
         } catch (Exception e) {
             System.out.println(tokens[0] + ": command not found");
