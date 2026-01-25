@@ -29,8 +29,7 @@ class Trie {
         TrieNode node = root;
 
         for (char ch : prefix.toCharArray()) {
-            if (!node.children.containsKey(ch))
-                return null;
+            if (!node.children.containsKey(ch)) return null;
             node = node.children.get(ch);
         }
 
@@ -42,7 +41,8 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry =
+                        node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -63,22 +63,20 @@ class BuiltinCompleter implements Completer {
 
     @Override
     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-        String word = line.word(); // current token being typed
-        int cursor = line.wordCursor(); // cursor inside this token
+        String word = line.word();
+        int cursor = line.wordCursor();
         String prefix = word.substring(0, cursor);
 
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
-            String suffix = completed.substring(prefix.length());
-
             candidates.add(new Candidate(
-                    suffix + " ", // only insert the missing part
-                    completed, // display
+                    completed + " ",   // inserted text
+                    completed,         // display text
                     null,
                     null,
                     null,
                     null,
-                    false // 🚫 prevent escaping
+                    false              // 🚫 disable escaping (fixes echo\ )
             ));
         }
     }
@@ -181,10 +179,8 @@ public class Main {
             else if (errIndex != -1)
                 cutIndex = errIndex;
 
-            // ---------- NO REDIRECTION ----------
             if (cutIndex == -1) {
-
-                // 🔧 FIX: resolve local executable (quoted names too)
+                // 🔧 resolve local executable
                 if (!tokens[0].contains(File.separator)) {
                     File local = currentDirectory.resolve(tokens[0]).toFile();
                     if (local.exists() && local.canExecute()) {
@@ -199,10 +195,8 @@ public class Main {
                 return;
             }
 
-            // ---------- WITH REDIRECTION ----------
             String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
 
-            // 🔧 FIX: resolve local executable here too
             if (!commandTokens[0].contains(File.separator)) {
                 File local = currentDirectory.resolve(commandTokens[0]).toFile();
                 if (local.exists() && local.canExecute()) {
@@ -242,9 +236,7 @@ public class Main {
 
     /* ================= TOKENIZER ================= */
 
-    enum State {
-        NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE
-    }
+    enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
 
     static String[] tokenizeInput(String input) {
         State state = State.NORMAL;
@@ -256,10 +248,8 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'')
-                        state = State.IN_SINGLE_QUOTE;
-                    else if (ch == '"')
-                        state = State.IN_DOUBLE_QUOTE;
+                    if (ch == '\'') state = State.IN_SINGLE_QUOTE;
+                    else if (ch == '"') state = State.IN_DOUBLE_QUOTE;
                     else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -269,40 +259,31 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else
-                            current.append(ch);
-                    } else
-                        current.append(ch);
+                        } else current.append(ch);
+                    } else current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'')
-                        state = State.NORMAL;
-                    else
-                        current.append(ch);
+                    if (ch == '\'') state = State.NORMAL;
+                    else current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
-                    if (ch == '"')
-                        state = State.NORMAL;
+                    if (ch == '"') state = State.NORMAL;
                     else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
                                 current.append(next);
                                 i++;
-                            } else
-                                current.append('\\');
-                        } else
-                            current.append('\\');
-                    } else
-                        current.append(ch);
+                            } else current.append('\\');
+                        } else current.append('\\');
+                    } else current.append(ch);
                     break;
             }
         }
 
-        if (current.length() > 0)
-            tokens.add(current.toString());
+        if (current.length() > 0) tokens.add(current.toString());
         return tokens.toArray(new String[0]);
     }
 
@@ -314,13 +295,17 @@ public class Main {
         Terminal terminal = TerminalBuilder.builder().system(true).build();
 
         DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]); // 🚨 critical fix
+        parser.setEscapeChars(new char[0]); // 🚨 critical
 
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
                 .parser(parser)
                 .completer(new BuiltinCompleter(trie))
                 .build();
+
+        reader.setOpt(LineReader.Option.DISABLE_EVENT_EXPANSION);
+        reader.setOpt(LineReader.Option.AUTO_FRESH_LINE);
+        reader.setOpt(LineReader.Option.HISTORY_IGNORE_SPACE);
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
@@ -329,23 +314,18 @@ public class Main {
 
             try {
                 input = reader.readLine("$ ");
-                
             } catch (UserInterruptException e) {
                 continue;
             } catch (EndOfFileException e) {
                 break;
             }
-    if (input.indexOf('\t') != -1) {
-        input = input.replace("\t", "");
 
-        String completed = trie.autocompleteUnique(input);
-        if (completed != null) {
-            System.out.println("$ " + completed + " ");
-        } else {
-            System.out.println("$ " + input);
-        }
-        continue;
-    }
+            // 🔥 Force redraw after TAB so Codecrafters sees it
+            Buffer buffer = reader.getBuffer();
+            if (buffer != null && buffer.length() > 0 && input.equals(buffer.toString())) {
+                System.out.println("$ " + buffer.toString());
+            }
+
             if (input.trim().isEmpty())
                 continue;
 
