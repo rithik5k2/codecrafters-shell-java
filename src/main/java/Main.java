@@ -70,7 +70,7 @@ class BuiltinCompleter implements Completer {
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
             candidates.add(new Candidate(
-                    completed + " ", // inserted text
+                    completed, // inserted text
                     completed, // display text
                     null,
                     null,
