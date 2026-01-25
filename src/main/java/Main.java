@@ -29,7 +29,8 @@ class Trie {
         TrieNode node = root;
 
         for (char ch : prefix.toCharArray()) {
-            if (!node.children.containsKey(ch)) return null;
+            if (!node.children.containsKey(ch))
+                return null;
             node = node.children.get(ch);
         }
 
@@ -41,8 +42,7 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry =
-                        node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -70,13 +70,13 @@ class BuiltinCompleter implements Completer {
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
             candidates.add(new Candidate(
-                    completed + " ",   // inserted text
-                    completed,         // display
+                    completed + " ", // inserted text
+                    completed, // display
                     null,
                     null,
                     null,
                     null,
-                    false              // 🚫 prevent JLine escaping
+                    false // 🚫 prevent JLine escaping
             ));
         }
     }
@@ -118,9 +118,11 @@ public class Main {
         }
 
         if (redirectIndex == -1) {
-            if (tokens.length <= 1) System.out.println();
-            else System.out.println(String.join(" ",
-                    Arrays.copyOfRange(tokens, 1, tokens.length)));
+            if (tokens.length <= 1)
+                System.out.println();
+            else
+                System.out.println(String.join(" ",
+                        Arrays.copyOfRange(tokens, 1, tokens.length)));
             return;
         }
 
@@ -218,7 +220,9 @@ public class Main {
 
     /* ================= TOKENIZER ================= */
 
-    enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
+    enum State {
+        NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE
+    }
 
     static String[] tokenizeInput(String input) {
         State state = State.NORMAL;
@@ -230,8 +234,10 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'') state = State.IN_SINGLE_QUOTE;
-                    else if (ch == '"') state = State.IN_DOUBLE_QUOTE;
+                    if (ch == '\'')
+                        state = State.IN_SINGLE_QUOTE;
+                    else if (ch == '"')
+                        state = State.IN_DOUBLE_QUOTE;
                     else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -241,33 +247,47 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else current.append(ch);
-                    } else current.append(ch);
+                        } else
+                            current.append(ch);
+                    } else
+                        current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'') state = State.NORMAL;
-                    else current.append(ch);
+                    if (ch == '\'')
+                        state = State.NORMAL;
+                    else
+                        current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
-                    if (ch == '"') state = State.NORMAL;
-                    else if (ch == '\\') {
+                    if (ch == '"') {
+                        state = State.NORMAL;
+                    } else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
+
+                            // Bash-like escapes inside double quotes
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
-                                current.append(next); // consume escape
+                                current.append(next);
                                 i++;
                             } else {
-                                current.append(ch);   // preserve backslash
+                                // Backslash is preserved if not escaping a special char
+                                current.append('\\');
                             }
-                        } else current.append(ch);
-                    } else current.append(ch);
+                        } else {
+                            current.append('\\');
+                        }
+                    } else {
+                        current.append(ch);
+                    }
                     break;
+
             }
         }
 
-        if (current.length() > 0) tokens.add(current.toString());
+        if (current.length() > 0)
+            tokens.add(current.toString());
         return tokens.toArray(new String[0]);
     }
 
@@ -300,7 +320,8 @@ public class Main {
                 break;
             }
 
-            if (input.trim().isEmpty()) continue;
+            if (input.trim().isEmpty())
+                continue;
 
             String[] inputParts = tokenizeInput(input);
             String command = inputParts[0];
@@ -338,7 +359,8 @@ public class Main {
                     break;
 
                 case "type":
-                    if (inputParts.length < 2) break;
+                    if (inputParts.length < 2)
+                        break;
 
                     String com1 = inputParts[1];
                     if (hs.contains(com1)) {
@@ -357,7 +379,8 @@ public class Main {
                             }
                         }
 
-                        if (!found) System.out.println(com1 + ": not found");
+                        if (!found)
+                            System.out.println(com1 + ": not found");
                     }
                     break;
 
