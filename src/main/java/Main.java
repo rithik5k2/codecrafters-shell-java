@@ -60,9 +60,25 @@ public class Main {
 
         // stderr redirection (2>) → echo has no stderr, so just print stdout
         if (tokens[redirectIndex].equals("2>")) {
+            if (redirectIndex + 1 >= tokens.length) {
+                System.out.println("syntax error: no file after 2>");
+                return;
+            }
+
+            String errorFile = tokens[redirectIndex + 1];
+
+            try {
+                // Create / truncate stderr file (even though echo produces no stderr)
+                new java.io.FileWriter(errorFile, false).close();
+            } catch (Exception e) {
+                System.out.println("echo: error writing file");
+            }
+
+            // Still print stdout normally
             System.out.println(content);
             return;
         }
+
     }
 
     private static void echo(String arg) {
