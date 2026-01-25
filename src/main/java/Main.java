@@ -192,7 +192,7 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
 
-            // -------- STDOUT --------
+            // ---------- STDOUT ----------
             if (outIndex != -1) {
                 File outFile = new File(tokens[outIndex + 1]);
                 if (tokens[outIndex].endsWith(">>")) {
@@ -204,7 +204,7 @@ public class Main {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // -------- STDERR --------
+            // ---------- STDERR ----------
             if (errIndex != -1) {
                 File errFile = new File(tokens[errIndex + 1]);
                 if (tokens[errIndex].endsWith(">>")) {
@@ -213,15 +213,14 @@ public class Main {
                     pb.redirectError(errFile);
                 }
             } else {
-                // ⚠️ CRITICAL FIX:
-                // Only inherit stderr if NO stdout redirection
+                // ⚠️ IMPORTANT: inherit stderr only if NOT redirecting stdout
                 if (outIndex == -1) {
                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                 }
             }
 
             Process p = pb.start();
-            p.waitFor();
+            p.waitFor(); // ⬅️ ensures stderr prints BEFORE next prompt
 
         } catch (Exception e) {
             System.out.println(tokens[0] + ": command not found");
