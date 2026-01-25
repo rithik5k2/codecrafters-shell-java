@@ -2,13 +2,6 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.*;
 
-import org.jline.reader.*;
-import org.jline.reader.impl.DefaultParser;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.TerminalBuilder;
-
-/* ================= TRIE ================= */
-
 class TrieNode {
     Map<Character, TrieNode> children = new HashMap<>();
     boolean isEndOfWord = false;
@@ -29,8 +22,7 @@ class Trie {
         TrieNode node = root;
 
         for (char ch : prefix.toCharArray()) {
-            if (!node.children.containsKey(ch))
-                return null;
+            if (!node.children.containsKey(ch)) return null;
             node = node.children.get(ch);
         }
 
@@ -42,7 +34,8 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry =
+                        node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -51,37 +44,6 @@ class Trie {
         }
     }
 }
-
-/* ================= COMPLETER ================= */
-
-class BuiltinCompleter implements Completer {
-    private final Trie trie;
-
-    BuiltinCompleter(Trie trie) {
-        this.trie = trie;
-    }
-
-    @Override
-    public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-        String word = line.word();
-        int cursor = line.wordCursor();
-        String prefix = word.substring(0, cursor);
-
-        String completed = trie.autocompleteUnique(prefix);
-        if (completed != null) {
-            candidates.add(new Candidate(
-                    completed + " ",
-                    completed,
-                    null,
-                    null,
-                    null,
-                    null,
-                    false));
-        }
-    }
-}
-
-/* ================= MAIN ================= */
 
 public class Main {
 
@@ -92,15 +54,12 @@ public class Main {
     static {
         trie.insert("echo");
         trie.insert("exit");
-
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
     }
-
-    /* ================= ECHO ================= */
 
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
@@ -117,11 +76,9 @@ public class Main {
         }
 
         if (redirectIndex == -1) {
-            if (tokens.length <= 1)
-                System.out.println();
-            else
-                System.out.println(String.join(" ",
-                        Arrays.copyOfRange(tokens, 1, tokens.length)));
+            if (tokens.length <= 1) System.out.println();
+            else System.out.println(String.join(" ",
+                    Arrays.copyOfRange(tokens, 1, tokens.length)));
             return;
         }
 
@@ -154,7 +111,6 @@ public class Main {
         }
     }
 
-    /* ================= EXEC ================= */
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
             int outIndex = -1;
@@ -177,16 +133,15 @@ public class Main {
             else if (errIndex != -1)
                 cutIndex = errIndex;
 
-            String[] commandTokens = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
-
-            /* 🔧 FIX #1: Always try local file first */
-            if (!commandTokens[0].contains(File.separator)) {
-                File local = currentDirectory.resolve(commandTokens[0]).toFile();
-                if (local.exists()) {
-                    commandTokens[0] = local.getAbsolutePath();
-                }
+            if (cutIndex == -1) {
+                ProcessBuilder pb = new ProcessBuilder(tokens);
+                pb.directory(currentDirectory.toFile());
+                pb.inheritIO();
+                pb.start().waitFor();
+                return;
             }
 
+            String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
 
@@ -217,11 +172,7 @@ public class Main {
         }
     }
 
-    /* ================= TOKENIZER ================= */
-
-    enum State {
-        NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE
-    }
+    enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
 
     static String[] tokenizeInput(String input) {
         State state = State.NORMAL;
@@ -233,10 +184,8 @@ public class Main {
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'')
-                        state = State.IN_SINGLE_QUOTE;
-                    else if (ch == '"')
-                        state = State.IN_DOUBLE_QUOTE;
+                    if (ch == '\'') state = State.IN_SINGLE_QUOTE;
+                    else if (ch == '"') state = State.IN_DOUBLE_QUOTE;
                     else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
@@ -246,75 +195,75 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else
-                            current.append(ch);
-                    } else
-                        current.append(ch);
+                        } else current.append(ch);
+                    } else current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'')
-                        state = State.NORMAL;
-                    else
-                        current.append(ch);
+                    if (ch == '\'') state = State.NORMAL;
+                    else current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
-                    if (ch == '"') {
-                        state = State.NORMAL;
-                    } else if (ch == '\\') {
+                    if (ch == '"') state = State.NORMAL;
+                    else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
                                 current.append(next);
                                 i++;
-                            } else {
-                                current.append('\\');
-                            }
-                        } else
-                            current.append('\\');
-                    } else
-                        current.append(ch);
+                            } else current.append('\\');
+                        } else current.append('\\');
+                    } else current.append(ch);
                     break;
             }
         }
 
-        if (current.length() > 0)
-            tokens.add(current.toString());
+        if (current.length() > 0) tokens.add(current.toString());
         return tokens.toArray(new String[0]);
     }
 
-    /* ================= MAIN LOOP ================= */
+    // ✅ FIXED AUTOCOMPLETION
+    static String handleTabCompletion(String input) {
+        int lastSpace = input.lastIndexOf(' ');
+
+        String before;
+        String word;
+
+        if (lastSpace == -1) {
+            before = "";
+            word = input;
+        } else {
+            before = input.substring(0, lastSpace + 1);
+            word = input.substring(lastSpace + 1);
+        }
+
+        String completed = trie.autocompleteUnique(word);
+        if (completed != null) {
+            return before + completed + " ";
+        }
+
+        return input;
+    }
 
     public static void main(String[] args) throws Exception {
-        System.setProperty("org.jline.utils.log", "false");
-
-        Terminal terminal = TerminalBuilder.builder().system(true).build();
-
-        DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]);
-
-        LineReader reader = LineReaderBuilder.builder()
-                .terminal(terminal)
-                .parser(parser)
-                .completer(new BuiltinCompleter(trie))
-                .build();
-
+        Scanner scanner = new Scanner(System.in);
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
         while (true) {
-            String input;
+            System.out.print("$ ");
+            String input = scanner.nextLine();
 
-            try {
-                input = reader.readLine("$ ");
-            } catch (UserInterruptException e) {
+            // TAB handling
+            if (input.contains("\t")) {
+                input = input.replace("\t", "");
+                String completed = handleTabCompletion(input);
+                System.out.print("\r$ " + completed);
+                System.out.flush();
                 continue;
-            } catch (EndOfFileException e) {
-                break;
             }
 
-            if (input.trim().isEmpty())
-                continue;
+            if (input.trim().isEmpty()) continue;
 
             String[] inputParts = tokenizeInput(input);
             String command = inputParts[0];
@@ -337,6 +286,9 @@ public class Main {
 
                     if (inputParts.length < 2 || inputParts[1].equals("~")) {
                         newDirectory = Path.of(home);
+                    } else if (inputParts[1].startsWith("~")) {
+                        String relativePath = inputParts[1].substring(1);
+                        newDirectory = Path.of(home, relativePath).normalize();
                     } else {
                         Path inputPath = Path.of(inputParts[1]);
                         newDirectory = inputPath.isAbsolute()
@@ -352,17 +304,16 @@ public class Main {
                     break;
 
                 case "type":
-                    if (inputParts.length < 2)
-                        break;
+                    if (inputParts.length < 2) break;
 
                     String com1 = inputParts[1];
                     if (hs.contains(com1)) {
                         System.out.println(com1 + " is a shell builtin");
                     } else {
                         String path = System.getenv("PATH");
-                        String[] paths = path == null ? new String[0] : path.split(File.pathSeparator);
-                        boolean found = false;
+                        String[] paths = (path == null) ? new String[0] : path.split(File.pathSeparator);
 
+                        boolean found = false;
                         for (String s : paths) {
                             File file = new File(s, com1);
                             if (file.exists() && file.canExecute()) {
@@ -372,8 +323,7 @@ public class Main {
                             }
                         }
 
-                        if (!found)
-                            System.out.println(com1 + ": not found");
+                        if (!found) System.out.println(com1 + ": not found");
                     }
                     break;
 
