@@ -19,10 +19,14 @@ public class Main {
 
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
+        String operator = null;
 
         for (int i = 0; i < tokens.length; i++) {
-            if (tokens[i].equals(">") || tokens[i].equals("1>") || tokens[i].equals("2>")) {
+            if (tokens[i].equals(">") || tokens[i].equals("1>")
+                    || tokens[i].equals(">>") || tokens[i].equals("1>>")
+                    || tokens[i].equals("2>")) {
                 redirectIndex = i;
+                operator = tokens[i];
                 break;
             }
         }
@@ -37,19 +41,18 @@ public class Main {
             return;
         }
 
+        if (redirectIndex + 1 >= tokens.length) {
+            System.out.println("syntax error: no file after " + operator);
+            return;
+        }
+
         String content = String.join(" ",
                 Arrays.copyOfRange(tokens, 1, redirectIndex));
+        String file = tokens[redirectIndex + 1];
 
-        // stdout redirection ( > or 1> )
-        if (tokens[redirectIndex].equals(">") || tokens[redirectIndex].equals("1>")) {
-            if (redirectIndex + 1 >= tokens.length) {
-                System.out.println("syntax error: no file after >");
-                return;
-            }
-
-            String outputFile = tokens[redirectIndex + 1];
-
-            try (java.io.FileWriter fw = new java.io.FileWriter(outputFile, false)) {
+        // ---------- STDOUT: overwrite ----------
+        if (operator.equals(">") || operator.equals("1>")) {
+            try (java.io.FileWriter fw = new java.io.FileWriter(file, false)) {
                 fw.write(content);
                 fw.write(System.lineSeparator());
             } catch (Exception e) {
@@ -57,21 +60,27 @@ public class Main {
             }
             return;
         }
-        if (tokens[redirectIndex].equals("2>")) {
-            if (redirectIndex + 1 >= tokens.length) {
-                System.out.println("syntax error: no file after 2>");
-                return;
+
+        // ---------- STDOUT: append ----------
+        if (operator.equals(">>") || operator.equals("1>>")) {
+            try (java.io.FileWriter fw = new java.io.FileWriter(file, true)) {
+                fw.write(content);
+                fw.write(System.lineSeparator());
+            } catch (Exception e) {
+                System.out.println("echo: error writing file");
             }
+            return;
+        }
 
-            String errorFile = tokens[redirectIndex + 1];
-
-            try (java.io.FileWriter fw = new java.io.FileWriter(errorFile, false)) {
-                // just create / truncate the file
+        // ---------- STDERR (2>) ----------
+        if (operator.equals("2>")) {
+            try (java.io.FileWriter fw = new java.io.FileWriter(file, false)) {
+                // create / truncate error file
             } catch (Exception e) {
                 System.out.println("echo: error writing file");
             }
 
-            // Still print stdout normally
+            // echo still prints to stdout
             System.out.println(content);
             return;
         }
@@ -88,7 +97,8 @@ public class Main {
             int errIndex = -1;
 
             for (int i = 0; i < tokens.length; i++) {
-                if (tokens[i].equals(">") || tokens[i].equals("1>")) {
+                if (tokens[i].equals(">") || tokens[i].equals("1>")
+                        || tokens[i].equals(">>") || tokens[i].equals("1>>")) {
                     outIndex = i;
                 } else if (tokens[i].equals("2>")) {
                     errIndex = i;
@@ -125,7 +135,14 @@ public class Main {
                     System.out.println("syntax error: no file after >");
                     return;
                 }
-                pb.redirectOutput(new File(tokens[outIndex + 1]));
+
+                File outFile = new File(tokens[outIndex + 1]);
+
+                if (tokens[outIndex].equals(">>") || tokens[outIndex].equals("1>>")) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outFile));
+                } else {
+                    pb.redirectOutput(outFile);
+                }
             }
 
             if (errIndex != -1) {
@@ -166,40 +183,83 @@ public class Main {
                         state = State.IN_SINGLE_QUOTE;
                     } else if (ch == '"') {
                         state = State.IN_DOUBLE_QUOTE;
-                    } else if (ch == '1' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                    }
+
+                    // ---- 1>> ----
+                    else if (ch == '1' && i + 2 < input.length()
+                            && input.charAt(i + 1) == '>'
+                            && input.charAt(i + 2) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("1>>");
+                        i += 2;
+                    }
+
+                    // ---- 1> ----
+                    else if (ch == '1' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
                         tokens.add("1>");
                         i++;
-                    } else if (ch == '2' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                    }
+
+                    // ---- >> ----
+                    else if (ch == '>' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add(">>");
+                        i++;
+                    }
+
+                    // ---- 2> ----
+                    else if (ch == '2' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
                         tokens.add("2>");
                         i++;
-                    } else if (ch == '>') {
+                    }
+
+                    // ---- > ----
+                    else if (ch == '>') {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
                         tokens.add(">");
-                    } else if (Character.isWhitespace(ch)) {
+                    }
+
+                    else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
-                    } else if (ch == '\\') {
+                    }
+
+                    else if (ch == '\\') {
                         if (i + 1 < input.length()) {
-                            char next = input.charAt(i + 1);
-                            current.append(next);
+                            current.append(input.charAt(i + 1));
                             i++;
                         } else {
                             current.append(ch);
                         }
-                    } else {
+                    }
+
+                    else {
                         current.append(ch);
                     }
                     break;
@@ -220,15 +280,15 @@ public class Main {
                             char next = input.charAt(i + 1);
 
                             if (next == '"' || next == '\\') {
-                                current.append(next); // \" → " \\ → \
-                                i++; // consume next char
+                                current.append(next);
+                                i++;
                             } else {
-                                current.append(ch); // keep backslash
-                                current.append(next); // keep next char
-                                i++; // consume next char
+                                current.append(ch);
+                                current.append(next);
+                                i++;
                             }
                         } else {
-                            current.append(ch); // backslash at end → keep it
+                            current.append(ch);
                         }
                     } else {
                         current.append(ch);
@@ -237,9 +297,7 @@ public class Main {
             }
         }
 
-        if (current.length() > 0)
-
-        {
+        if (current.length() > 0) {
             tokens.add(current.toString());
         }
 
