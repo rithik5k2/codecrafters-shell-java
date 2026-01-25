@@ -264,7 +264,7 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
-    /* ================= MAIN LOOP ================= */
+    /* ================= MAIN LOOP ======= ========== */
 
     public static void main(String[] args) throws Exception {
         System.setProperty("org.jline.utils.log", "false");
