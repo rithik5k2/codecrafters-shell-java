@@ -412,13 +412,14 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
 
-            // Detect TAB: tester sends trailing spaces instead of '\t'
-            if (input.endsWith(" ") && !input.trim().equals(input)) {
+            // Simulate TAB press: tester sends a literal '\t'
+            // Detect TAB key (ASCII 9)
+            if (input.indexOf('\t') != -1) {
+               System.out.print("hi");
+                // Remove all tab characters
+                input = input.replace("\t", "");
 
-                // Remove all trailing whitespace
-                String base = input.trim();
-
-                String completed = handleTabCompletion(base);
+                String completed = handleTabCompletion(input);
 
                 // Print completed line exactly as expected
                 System.out.println("$ " + completed);
