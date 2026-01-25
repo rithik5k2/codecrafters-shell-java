@@ -1,15 +1,67 @@
 import java.io.File;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Scanner;
+import java.util.*;
+
+class TrieNode {
+    Map<Character, TrieNode> children = new HashMap<>();
+    boolean isEndOfWord = false;
+}
+
+class Trie {
+    private TrieNode root = new TrieNode();
+
+    // Insert a word
+    public void insert(String word) {
+        TrieNode node = root;
+        for (char ch : word.toCharArray()) {
+            node = node.children.computeIfAbsent(ch, c -> new TrieNode());
+        }
+        node.isEndOfWord = true;
+    }
+
+    // Return ONE word if uniquely determined, else null
+    public String autocompleteUnique(String prefix) {
+        TrieNode node = root;
+
+        // Step 1: Walk to prefix end
+        for (char ch : prefix.toCharArray()) {
+            if (!node.children.containsKey(ch)) {
+                return null; // no match at all
+            }
+            node = node.children.get(ch);
+        }
+
+        // Step 2: If this path leads to exactly one word → expand it
+        StringBuilder result = new StringBuilder(prefix);
+
+        while (true) {
+            // If it's a full word AND no further branches → done
+            if (node.isEndOfWord && node.children.isEmpty()) {
+                return result.toString();
+            }
+
+            // If exactly one child → continue auto-completing
+            if (node.children.size() == 1) {
+                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
+                result.append(entry.getKey());
+                node = entry.getValue();
+            } else {
+                // More than one possible continuation → ambiguous
+                return null;
+            }
+        }
+    }
+}
 
 public class Main {
 
     static HashSet<String> hs = new HashSet<>();
     static Path currentDirectory;
+    static Trie trie = new Trie();
 
     static {
+        trie.insert("echo");
+        trie.insert("exit");
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
@@ -337,6 +389,16 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
+    static String handleTabCompletion(String input) {
+        String completed = trie.autocompleteUnique(input);
+
+        if (completed != null) {
+            return completed + " "; // must add trailing space
+        }
+
+        return input; // no unique match → unchanged
+    }
+
     // --------- MAIN LOOP ---------
     public static void main(String[] args) throws Exception {
 
@@ -349,6 +411,15 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
+
+            // Simulate TAB press: tester sends a literal '\t'
+            if (input.contains("\t")) {
+                input = input.replace("\t", "");
+                String completed = handleTabCompletion(input);
+                System.out.print("\r$ " + completed);
+                System.out.flush();
+                continue;
+            }
 
             if (input.trim().isEmpty()) {
                 continue;
