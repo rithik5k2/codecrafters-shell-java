@@ -329,12 +329,23 @@ public class Main {
 
             try {
                 input = reader.readLine("$ ");
+                
             } catch (UserInterruptException e) {
                 continue;
             } catch (EndOfFileException e) {
                 break;
             }
+    if (input.indexOf('\t') != -1) {
+        input = input.replace("\t", "");
 
+        String completed = trie.autocompleteUnique(input);
+        if (completed != null) {
+            System.out.println("$ " + completed + " ");
+        } else {
+            System.out.println("$ " + input);
+        }
+        continue;
+    }
             if (input.trim().isEmpty())
                 continue;
 
