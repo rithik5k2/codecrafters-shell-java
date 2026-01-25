@@ -42,7 +42,8 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry =
+                        node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -70,13 +71,13 @@ class BuiltinCompleter implements Completer {
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
             candidates.add(new Candidate(
-                    completed + " ", // inserted text
-                    completed, // display
+                    completed + " ",
+                    completed,
                     null,
                     null,
                     null,
                     null,
-                    false // 🚫 prevent JLine escaping
+                    false
             ));
         }
     }
@@ -180,6 +181,14 @@ public class Main {
                 cutIndex = errIndex;
 
             if (cutIndex == -1) {
+                // 🔧 FIX: resolve local executable
+                if (!tokens[0].contains(File.separator)) {
+                    File local = currentDirectory.resolve(tokens[0]).toFile();
+                    if (local.exists() && local.canExecute()) {
+                        tokens[0] = local.getAbsolutePath();
+                    }
+                }
+
                 ProcessBuilder pb = new ProcessBuilder(tokens);
                 pb.directory(currentDirectory.toFile());
                 pb.inheritIO();
@@ -188,6 +197,15 @@ public class Main {
             }
 
             String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
+
+            // 🔧 FIX: resolve local executable
+            if (!commandTokens[0].contains(File.separator)) {
+                File local = currentDirectory.resolve(commandTokens[0]).toFile();
+                if (local.exists() && local.canExecute()) {
+                    commandTokens[0] = local.getAbsolutePath();
+                }
+            }
+
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
 
@@ -247,17 +265,14 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else
-                            current.append(ch);
-                    } else
-                        current.append(ch);
+                        } else current.append(ch);
+                    } else current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
                     if (ch == '\'')
                         state = State.NORMAL;
-                    else
-                        current.append(ch);
+                    else current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
@@ -266,23 +281,15 @@ public class Main {
                     } else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
-
-                            // Bash-like escapes inside double quotes
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
                                 current.append(next);
                                 i++;
                             } else {
-                                // Backslash is preserved if not escaping a special char
                                 current.append('\\');
                             }
-                        } else {
-                            current.append('\\');
-                        }
-                    } else {
-                        current.append(ch);
-                    }
+                        } else current.append('\\');
+                    } else current.append(ch);
                     break;
-
             }
         }
 
@@ -299,7 +306,7 @@ public class Main {
         Terminal terminal = TerminalBuilder.builder().system(true).build();
 
         DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]); // 🚨 critical: disable JLine escaping
+        parser.setEscapeChars(new char[0]);
 
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
