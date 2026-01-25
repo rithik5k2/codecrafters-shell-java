@@ -8,4 +8,9 @@
 
 set -e # Exit on failure
 
-exec java --enable-preview -jar /tmp/codecrafters-build-shell-java/codecrafters-shell.jar "$@"
+# exec java --enable-preview -jar /tmp/codecrafters-build-shell-java/codecrafters-shell.jar "$@"
+
+exec java --enable-native-access=ALL-UNNAMED \
+     --add-opens java.base/java.lang=ALL-UNNAMED \
+     --enable-preview \
+     -jar /tmp/codecrafters-build-shell-java/codecrafters-shell.jar "$@"
