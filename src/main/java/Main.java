@@ -3,8 +3,6 @@ import java.nio.file.Path;
 import java.util.*;
 
 import org.jline.reader.*;
-import org.jline.reader.UserInterruptException;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.impl.DefaultParser;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -269,7 +267,7 @@ public class Main {
     /* ================= MAIN LOOP ================= */
 
     public static void main(String[] args) throws Exception {
-
+        System.setProperty("org.jline.utils.log", "false");
         Terminal terminal = TerminalBuilder.builder().system(true).build();
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
