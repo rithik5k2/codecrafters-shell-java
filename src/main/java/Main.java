@@ -414,8 +414,8 @@ public class Main {
 
             // Simulate TAB press: tester sends a literal '\t'
             // Detect TAB key (ASCII 9)
+            System.out.print("hi");
             if (input.indexOf('\t') != -1) {
-               System.out.print("hi");
                 // Remove all tab characters
                 input = input.replace("\t", "");
 
