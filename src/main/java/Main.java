@@ -42,8 +42,7 @@ class Trie {
             }
 
             if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry =
-                        node.children.entrySet().iterator().next();
+                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
                 result.append(entry.getKey());
                 node = entry.getValue();
             } else {
@@ -77,8 +76,7 @@ class BuiltinCompleter implements Completer {
                     null,
                     null,
                     null,
-                    false
-            ));
+                    false));
         }
     }
 }
@@ -187,6 +185,7 @@ public class Main {
                     if (local.exists() && local.canExecute()) {
                         tokens[0] = local.getAbsolutePath();
                     }
+
                 }
 
                 ProcessBuilder pb = new ProcessBuilder(tokens);
@@ -201,9 +200,10 @@ public class Main {
             // 🔧 FIX: resolve local executable
             if (!commandTokens[0].contains(File.separator)) {
                 File local = currentDirectory.resolve(commandTokens[0]).toFile();
-                if (local.exists() && local.canExecute()) {
+                if (local.exists()) { // ✅ allow non-executable files
                     commandTokens[0] = local.getAbsolutePath();
                 }
+
             }
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
@@ -265,14 +265,17 @@ public class Main {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else current.append(ch);
-                    } else current.append(ch);
+                        } else
+                            current.append(ch);
+                    } else
+                        current.append(ch);
                     break;
 
                 case IN_SINGLE_QUOTE:
                     if (ch == '\'')
                         state = State.NORMAL;
-                    else current.append(ch);
+                    else
+                        current.append(ch);
                     break;
 
                 case IN_DOUBLE_QUOTE:
@@ -287,8 +290,10 @@ public class Main {
                             } else {
                                 current.append('\\');
                             }
-                        } else current.append('\\');
-                    } else current.append(ch);
+                        } else
+                            current.append('\\');
+                    } else
+                        current.append(ch);
                     break;
             }
         }
