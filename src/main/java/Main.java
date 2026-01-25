@@ -70,13 +70,13 @@ class BuiltinCompleter implements Completer {
         String completed = trie.autocompleteUnique(prefix);
         if (completed != null) {
             candidates.add(new Candidate(
-                    completed + " ",   // value inserted
+                    completed + " ",   // inserted text
                     completed,         // display
                     null,
                     null,
                     null,
                     null,
-                    false              // ⬅️ prevents escaping
+                    false              // 🚫 prevent JLine escaping
             ));
         }
     }
@@ -100,6 +100,8 @@ public class Main {
         hs.add("pwd");
         hs.add("cd");
     }
+
+    /* ================= ECHO ================= */
 
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
@@ -150,6 +152,8 @@ public class Main {
             System.out.println("echo: error writing file");
         }
     }
+
+    /* ================= EXEC ================= */
 
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
@@ -212,6 +216,8 @@ public class Main {
         }
     }
 
+    /* ================= TOKENIZER ================= */
+
     enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
 
     static String[] tokenizeInput(String input) {
@@ -231,6 +237,11 @@ public class Main {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
+                    } else if (ch == '\\') {
+                        if (i + 1 < input.length()) {
+                            current.append(input.charAt(i + 1));
+                            i++;
+                        } else current.append(ch);
                     } else current.append(ch);
                     break;
 
@@ -241,7 +252,17 @@ public class Main {
 
                 case IN_DOUBLE_QUOTE:
                     if (ch == '"') state = State.NORMAL;
-                    else current.append(ch);
+                    else if (ch == '\\') {
+                        if (i + 1 < input.length()) {
+                            char next = input.charAt(i + 1);
+                            if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
+                                current.append(next); // consume escape
+                                i++;
+                            } else {
+                                current.append(ch);   // preserve backslash
+                            }
+                        } else current.append(ch);
+                    } else current.append(ch);
                     break;
             }
         }
@@ -250,13 +271,15 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
+    /* ================= MAIN LOOP ================= */
+
     public static void main(String[] args) throws Exception {
         System.setProperty("org.jline.utils.log", "false");
 
         Terminal terminal = TerminalBuilder.builder().system(true).build();
 
         DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]); // ⬅️ critical fix
+        parser.setEscapeChars(new char[0]); // 🚨 critical: disable JLine escaping
 
         LineReader reader = LineReaderBuilder.builder()
                 .terminal(terminal)
