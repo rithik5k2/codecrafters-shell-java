@@ -2,6 +2,13 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.*;
 
+import org.jline.reader.*;
+import org.jline.reader.impl.DefaultParser;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
+
+/* ================= TRIE ================= */
+
 class TrieNode {
     Map<Character, TrieNode> children = new HashMap<>();
     boolean isEndOfWord = false;
@@ -45,6 +52,38 @@ class Trie {
     }
 }
 
+/* ================= COMPLETER ================= */
+
+class BuiltinCompleter implements Completer {
+    private final Trie trie;
+
+    BuiltinCompleter(Trie trie) {
+        this.trie = trie;
+    }
+
+    @Override
+    public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
+        String word = line.word();
+        int cursor = line.wordCursor();
+        String prefix = word.substring(0, cursor);
+
+        String completed = trie.autocompleteUnique(prefix);
+        if (completed != null) {
+            candidates.add(new Candidate(
+                    completed + " ",   // inserted text
+                    completed,         // display
+                    null,
+                    null,
+                    null,
+                    null,
+                    false              // 🚫 disable escaping (fixes echo\ )
+            ));
+        }
+    }
+}
+
+/* ================= MAIN ================= */
+
 public class Main {
 
     static HashSet<String> hs = new HashSet<>();
@@ -54,12 +93,15 @@ public class Main {
     static {
         trie.insert("echo");
         trie.insert("exit");
+
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
     }
+
+    /* ================= ECHO ================= */
 
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
@@ -110,6 +152,8 @@ public class Main {
             System.out.println("echo: error writing file");
         }
     }
+
+    /* ================= EXEC ================= */
 
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
@@ -172,6 +216,8 @@ public class Main {
         }
     }
 
+    /* ================= TOKENIZER ================= */
+
     enum State { NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE }
 
     static String[] tokenizeInput(String input) {
@@ -223,44 +269,33 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
-    // ✅ FIXED AUTOCOMPLETION
-    static String handleTabCompletion(String input) {
-        int lastSpace = input.lastIndexOf(' ');
-
-        String before;
-        String word;
-
-        if (lastSpace == -1) {
-            before = "";
-            word = input;
-        } else {
-            before = input.substring(0, lastSpace + 1);
-            word = input.substring(lastSpace + 1);
-        }
-
-        String completed = trie.autocompleteUnique(word);
-        if (completed != null) {
-            return before + completed + " ";
-        }
-
-        return input;
-    }
+    /* ================= MAIN LOOP ================= */
 
     public static void main(String[] args) throws Exception {
-        Scanner scanner = new Scanner(System.in);
+        System.setProperty("org.jline.utils.log", "false");
+
+        Terminal terminal = TerminalBuilder.builder().system(true).build();
+
+        DefaultParser parser = new DefaultParser();
+        parser.setEscapeChars(new char[0]);  // 🚨 critical fix
+
+        LineReader reader = LineReaderBuilder.builder()
+                .terminal(terminal)
+                .parser(parser)
+                .completer(new BuiltinCompleter(trie))
+                .build();
+
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
         while (true) {
-            System.out.print("$ ");
-            String input = scanner.nextLine();
+            String input;
 
-            // TAB handling
-            if (input.contains("\t")) {
-                input = input.replace("\t", "");
-                String completed = handleTabCompletion(input);
-                System.out.print("\r$ " + completed);
-                System.out.flush();
+            try {
+                input = reader.readLine("$ ");
+            } catch (UserInterruptException e) {
                 continue;
+            } catch (EndOfFileException e) {
+                break;
             }
 
             if (input.trim().isEmpty()) continue;
@@ -286,9 +321,6 @@ public class Main {
 
                     if (inputParts.length < 2 || inputParts[1].equals("~")) {
                         newDirectory = Path.of(home);
-                    } else if (inputParts[1].startsWith("~")) {
-                        String relativePath = inputParts[1].substring(1);
-                        newDirectory = Path.of(home, relativePath).normalize();
                     } else {
                         Path inputPath = Path.of(inputParts[1]);
                         newDirectory = inputPath.isAbsolute()
@@ -311,9 +343,9 @@ public class Main {
                         System.out.println(com1 + " is a shell builtin");
                     } else {
                         String path = System.getenv("PATH");
-                        String[] paths = (path == null) ? new String[0] : path.split(File.pathSeparator);
-
+                        String[] paths = path == null ? new String[0] : path.split(File.pathSeparator);
                         boolean found = false;
+
                         for (String s : paths) {
                             File file = new File(s, com1);
                             if (file.exists() && file.canExecute()) {
