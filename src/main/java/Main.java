@@ -155,7 +155,6 @@ public class Main {
     }
 
     /* ================= EXEC ================= */
-
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
             int outIndex = -1;
@@ -178,32 +177,14 @@ public class Main {
             else if (errIndex != -1)
                 cutIndex = errIndex;
 
-            if (cutIndex == -1) {
-                // 🔧 FIX: resolve local executable
-                if (!tokens[0].contains(File.separator)) {
-                    File local = currentDirectory.resolve(tokens[0]).toFile();
-                    if (local.exists() && local.canExecute()) {
-                        tokens[0] = local.getAbsolutePath();
-                    }
+            String[] commandTokens = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
 
-                }
-
-                ProcessBuilder pb = new ProcessBuilder(tokens);
-                pb.directory(currentDirectory.toFile());
-                pb.inheritIO();
-                pb.start().waitFor();
-                return;
-            }
-
-            String[] commandTokens = Arrays.copyOfRange(tokens, 0, cutIndex);
-
-            // 🔧 FIX: resolve local executable
+            /* 🔧 FIX #1: Always try local file first */
             if (!commandTokens[0].contains(File.separator)) {
                 File local = currentDirectory.resolve(commandTokens[0]).toFile();
-                if (local.exists()) { // ✅ allow non-executable files
+                if (local.exists()) {
                     commandTokens[0] = local.getAbsolutePath();
                 }
-
             }
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
