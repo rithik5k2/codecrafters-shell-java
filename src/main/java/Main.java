@@ -17,19 +17,18 @@ public class Main {
         hs.add("cd");
     }
 
-    // --------- ECHO (single-quote aware) ---------
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
 
         for (int i = 0; i < tokens.length; i++) {
-            if (tokens[i].equals(">") || tokens[i].equals("1>")) {
+            if (tokens[i].equals(">") || tokens[i].equals("1>") || tokens[i].equals("2>")) {
                 redirectIndex = i;
                 break;
             }
         }
 
+        // No redirection → normal echo
         if (redirectIndex == -1) {
-            // No redirection → normal echo
             if (tokens.length <= 1) {
                 System.out.println();
             } else {
@@ -38,20 +37,31 @@ public class Main {
             return;
         }
 
-        if (redirectIndex + 1 >= tokens.length) {
-            System.out.println("syntax error: no file after >");
-            return;
-        }
-
-        String outputFile = tokens[redirectIndex + 1];
         String content = String.join(" ",
                 Arrays.copyOfRange(tokens, 1, redirectIndex));
 
-        try (java.io.FileWriter fw = new java.io.FileWriter(outputFile, false)) {
-            fw.write(content);
-            fw.write(System.lineSeparator()); // <-- add this
-        } catch (Exception e) {
-            System.out.println("echo: error writing file");
+        // stdout redirection ( > or 1> )
+        if (tokens[redirectIndex].equals(">") || tokens[redirectIndex].equals("1>")) {
+            if (redirectIndex + 1 >= tokens.length) {
+                System.out.println("syntax error: no file after >");
+                return;
+            }
+
+            String outputFile = tokens[redirectIndex + 1];
+
+            try (java.io.FileWriter fw = new java.io.FileWriter(outputFile, false)) {
+                fw.write(content);
+                fw.write(System.lineSeparator());
+            } catch (Exception e) {
+                System.out.println("echo: error writing file");
+            }
+            return;
+        }
+
+        // stderr redirection (2>) → echo has no stderr, so just print stdout
+        if (tokens[redirectIndex].equals("2>")) {
+            System.out.println(content);
+            return;
         }
     }
 
