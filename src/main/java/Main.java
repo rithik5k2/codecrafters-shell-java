@@ -1,107 +1,21 @@
 import java.io.File;
 import java.nio.file.Path;
-import java.util.*;
-
-import org.jline.reader.*;
-import org.jline.reader.impl.DefaultParser;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.TerminalBuilder;
-
-/* ================= TRIE ================= */
-
-class TrieNode {
-    Map<Character, TrieNode> children = new HashMap<>();
-    boolean isEndOfWord = false;
-}
-
-class Trie {
-    private TrieNode root = new TrieNode();
-
-    public void insert(String word) {
-        TrieNode node = root;
-        for (char ch : word.toCharArray()) {
-            node = node.children.computeIfAbsent(ch, c -> new TrieNode());
-        }
-        node.isEndOfWord = true;
-    }
-
-    public String autocompleteUnique(String prefix) {
-        TrieNode node = root;
-
-        for (char ch : prefix.toCharArray()) {
-            if (!node.children.containsKey(ch))
-                return null;
-            node = node.children.get(ch);
-        }
-
-        StringBuilder result = new StringBuilder(prefix);
-
-        while (true) {
-            if (node.isEndOfWord && node.children.isEmpty()) {
-                return result.toString();
-            }
-
-            if (node.children.size() == 1) {
-                Map.Entry<Character, TrieNode> entry = node.children.entrySet().iterator().next();
-                result.append(entry.getKey());
-                node = entry.getValue();
-            } else {
-                return null;
-            }
-        }
-    }
-}
-
-/* ================= COMPLETER ================= */
-
-class BuiltinCompleter implements Completer {
-    private final Trie trie;
-
-    BuiltinCompleter(Trie trie) {
-        this.trie = trie;
-    }
-
-    @Override
-    public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
-        String word = line.word();
-        int cursor = line.wordCursor();
-        String prefix = word.substring(0, cursor);
-
-        String completed = trie.autocompleteUnique(prefix);
-        if (completed != null) {
-            candidates.add(new Candidate(
-                    completed, // inserted text
-                    completed, // display text
-                    null,
-                    null,
-                    null,
-                    null,
-                    true // complete the word
-            ));
-        }
-    }
-}
-
-/* ================= MAIN ================= */
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Scanner;
 
 public class Main {
 
     static HashSet<String> hs = new HashSet<>();
     static Path currentDirectory;
-    static Trie trie = new Trie();
 
     static {
-        trie.insert("echo");
-        trie.insert("exit");
-
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
     }
-
-    /* ================= ECHO ================= */
 
     static void executeEchoWithRedirection(String[] tokens) {
         int redirectIndex = -1;
@@ -110,7 +24,7 @@ public class Main {
         for (int i = 0; i < tokens.length; i++) {
             if (tokens[i].equals(">") || tokens[i].equals("1>")
                     || tokens[i].equals(">>") || tokens[i].equals("1>>")
-                    || tokens[i].equals("2>") || tokens[i].equals("2>>")) {
+                    || tokens[i].equals("2>")) {
                 redirectIndex = i;
                 operator = tokens[i];
                 break;
@@ -118,11 +32,11 @@ public class Main {
         }
 
         if (redirectIndex == -1) {
-            if (tokens.length <= 1)
+            if (tokens.length <= 1) {
                 System.out.println();
-            else
-                System.out.println(String.join(" ",
-                        Arrays.copyOfRange(tokens, 1, tokens.length)));
+            } else {
+                System.out.println(String.join(" ", Arrays.copyOfRange(tokens, 1, tokens.length)));
+            }
             return;
         }
 
@@ -131,22 +45,23 @@ public class Main {
             return;
         }
 
-        String content = String.join(" ",
-                Arrays.copyOfRange(tokens, 1, redirectIndex));
+        String content = String.join(" ", Arrays.copyOfRange(tokens, 1, redirectIndex));
         String file = tokens[redirectIndex + 1];
 
         try {
             boolean append = operator.endsWith(">>");
+            boolean isStderr = operator.startsWith("2");
+
             java.io.FileWriter fw = new java.io.FileWriter(file, append);
 
-            if (!operator.startsWith("2")) {
+            if (!isStderr) {
                 fw.write(content);
                 fw.write(System.lineSeparator());
             }
 
             fw.close();
 
-            if (operator.startsWith("2")) {
+            if (isStderr) {
                 System.out.println(content);
             }
 
@@ -154,8 +69,6 @@ public class Main {
             System.out.println("echo: error writing file");
         }
     }
-
-    /* ================= EXEC ================= */
 
     static void executeWithRedirection(String[] tokens, Path currentDirectory) {
         try {
@@ -166,7 +79,7 @@ public class Main {
                 if (tokens[i].equals(">") || tokens[i].equals("1>")
                         || tokens[i].equals(">>") || tokens[i].equals("1>>")) {
                     outIndex = i;
-                } else if (tokens[i].equals("2>") || tokens[i].equals("2>>")) {
+                } else if (tokens[i].equals("2>")) {
                     errIndex = i;
                 }
             }
@@ -179,25 +92,22 @@ public class Main {
             else if (errIndex != -1)
                 cutIndex = errIndex;
 
-            String[] commandTokens = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
+            String[] commandTokens = (cutIndex == -1)
+                    ? tokens
+                    : Arrays.copyOfRange(tokens, 0, cutIndex);
 
-            // Resolve local executable
-            // Resolve executable (local + PATH)
-            String cmd = commandTokens[0];
             File resolved = null;
+            File local = currentDirectory.resolve(commandTokens[0]).toFile();
 
-            // 1️⃣ Local file
-            File local = currentDirectory.resolve(cmd).toFile();
             if (local.exists() && local.canExecute()) {
                 resolved = local;
             }
 
-            // 2️⃣ Search PATH
             if (resolved == null) {
                 String path = System.getenv("PATH");
                 if (path != null) {
                     for (String dir : path.split(File.pathSeparator)) {
-                        File f = new File(dir, cmd);
+                        File f = new File(dir, commandTokens[0]);
                         if (f.exists() && f.canExecute()) {
                             resolved = f;
                             break;
@@ -212,8 +122,8 @@ public class Main {
 
             ProcessBuilder pb = new ProcessBuilder(commandTokens);
             pb.directory(currentDirectory.toFile());
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
-            // ---------- STDOUT ----------
             if (outIndex != -1) {
                 File outFile = new File(tokens[outIndex + 1]);
                 if (tokens[outIndex].endsWith(">>")) {
@@ -221,72 +131,123 @@ public class Main {
                 } else {
                     pb.redirectOutput(outFile);
                 }
-            } else {
-                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // ---------- STDERR ----------
             if (errIndex != -1) {
-                File errFile = new File(tokens[errIndex + 1]);
-                if (tokens[errIndex].endsWith(">>")) {
-                    pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
-                } else {
-                    pb.redirectError(errFile);
-                }
+                pb.redirectError(new File(tokens[errIndex + 1]));
             } else {
-                // 🔴 CRITICAL FIX:
-                // Always inherit stderr unless 2> or 2>> is used
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
-            Process p = pb.start();
-            p.waitFor(); // ensure output finishes BEFORE next prompt
+            pb.start().waitFor();
 
         } catch (Exception e) {
             System.out.println(tokens[0] + ": command not found");
         }
     }
 
-    /* ================= TOKENIZER ================= */
-
     enum State {
-        NORMAL, IN_SINGLE_QUOTE, IN_DOUBLE_QUOTE
+        NORMAL,
+        IN_SINGLE_QUOTE,
+        IN_DOUBLE_QUOTE
     }
 
     static String[] tokenizeInput(String input) {
         State state = State.NORMAL;
         StringBuilder current = new StringBuilder();
-        List<String> tokens = new ArrayList<>();
+        java.util.List<String> tokens = new java.util.ArrayList<>();
 
         for (int i = 0; i < input.length(); i++) {
             char ch = input.charAt(i);
 
             switch (state) {
                 case NORMAL:
-                    if (ch == '\'')
+                    if (ch == '\'') {
                         state = State.IN_SINGLE_QUOTE;
-                    else if (ch == '"')
+                    } else if (ch == '"') {
                         state = State.IN_DOUBLE_QUOTE;
+                    }
+
+                    else if (ch == '1' && i + 2 < input.length()
+                            && input.charAt(i + 1) == '>'
+                            && input.charAt(i + 2) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("1>>");
+                        i += 2;
+                    }
+
+                    else if (ch == '1' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("1>");
+                        i++;
+                    }
+
+                    else if (ch == '>' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add(">>");
+                        i++;
+                    }
+
+                    else if (ch == '2' && i + 1 < input.length()
+                            && input.charAt(i + 1) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("2>");
+                        i++;
+                    }
+
+                    else if (ch == '>') {
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add(">");
+                    }
+
                     else if (Character.isWhitespace(ch)) {
                         if (current.length() > 0) {
                             tokens.add(current.toString());
                             current.setLength(0);
                         }
-                    } else if (ch == '\\') {
+                    }
+
+                    else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             current.append(input.charAt(i + 1));
                             i++;
-                        } else
+                        } else {
                             current.append(ch);
-                    } else
+                        }
+                    }
+
+                    else {
                         current.append(ch);
+                    }
                     break;
 
                 case IN_SINGLE_QUOTE:
-                    if (ch == '\'')
+                    if (ch == '\'') {
                         state = State.NORMAL;
-                    else
+                    } else {
                         current.append(ch);
+                    }
                     break;
 
                 case IN_DOUBLE_QUOTE:
@@ -296,12 +257,11 @@ public class Main {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
 
-                            // Bash-like escapes allowed inside double quotes
-                            if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
+                            if (next == '"' || next == '\\' || next == '\''
+                                    || next == '$' || next == '`') {
                                 current.append(next);
-                                i++; // consume escaped char
+                                i++;
                             } else {
-                                // Keep backslash literally if it's not escaping a special char
                                 current.append('\\');
                             }
                         } else {
@@ -311,50 +271,28 @@ public class Main {
                         current.append(ch);
                     }
                     break;
-
             }
         }
 
-        if (current.length() > 0)
+        if (current.length() > 0) {
             tokens.add(current.toString());
+        }
+
         return tokens.toArray(new String[0]);
     }
 
-    /* ================= MAIN LOOP ================= */
-
     public static void main(String[] args) throws Exception {
-        System.setProperty("org.jline.utils.log", "false");
-
-        Terminal terminal = TerminalBuilder.builder().system(true).build();
-
-        DefaultParser parser = new DefaultParser();
-        parser.setEscapeChars(new char[0]); // critical
-
-        LineReader reader = LineReaderBuilder.builder()
-                .terminal(terminal)
-                .parser(parser)
-                .completer(new BuiltinCompleter(trie))
-                .build();
-
-        reader.setOpt(LineReader.Option.DISABLE_EVENT_EXPANSION);
-        reader.setOpt(LineReader.Option.COMPLETE_IN_WORD);
-        reader.setOpt(LineReader.Option.AUTO_FRESH_LINE);
+        Scanner scanner = new Scanner(System.in);
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
         while (true) {
-            String input;
+            System.out.print("$ ");
+            String input = scanner.nextLine();
 
-            try {
-                input = reader.readLine("$ ");
-            } catch (UserInterruptException e) {
+            if (input.trim().isEmpty()) {
                 continue;
-            } catch (EndOfFileException e) {
-                break;
             }
-
-            if (input.trim().isEmpty())
-                continue;
 
             String[] inputParts = tokenizeInput(input);
             String command = inputParts[0];
@@ -377,6 +315,8 @@ public class Main {
 
                     if (inputParts.length < 2 || inputParts[1].equals("~")) {
                         newDirectory = Path.of(home);
+                    } else if (inputParts[1].startsWith("~")) {
+                        newDirectory = Path.of(home, inputParts[1].substring(1));
                     } else {
                         Path inputPath = Path.of(inputParts[1]);
                         newDirectory = inputPath.isAbsolute()
@@ -396,13 +336,14 @@ public class Main {
                         break;
 
                     String com1 = inputParts[1];
+
                     if (hs.contains(com1)) {
                         System.out.println(com1 + " is a shell builtin");
                     } else {
                         String path = System.getenv("PATH");
-                        String[] paths = path == null ? new String[0] : path.split(File.pathSeparator);
-                        boolean found = false;
+                        String[] paths = (path == null) ? new String[0] : path.split(File.pathSeparator);
 
+                        boolean found = false;
                         for (String s : paths) {
                             File file = new File(s, com1);
                             if (file.exists() && file.canExecute()) {
@@ -412,8 +353,9 @@ public class Main {
                             }
                         }
 
-                        if (!found)
+                        if (!found) {
                             System.out.println(com1 + ": not found");
+                        }
                     }
                     break;
 
@@ -423,5 +365,4 @@ public class Main {
             }
         }
     }
-
 }
