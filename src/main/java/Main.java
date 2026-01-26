@@ -357,7 +357,7 @@ public class Main {
                     System.exit(0);
 
                 case "echo":
-                    executeEchoWithRedirection(inputParts);
+                    executeEchoWithRedirection(inputParts); 
                     break;
 
                 case "pwd":
