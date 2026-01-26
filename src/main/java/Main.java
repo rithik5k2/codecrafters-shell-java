@@ -41,14 +41,16 @@ public class Main {
         for (int i = 0; i < tokens.length; i++) {
             if (tokens[i].equals(">") || tokens[i].equals("1>")
                     || tokens[i].equals(">>") || tokens[i].equals("1>>")
-                    || tokens[i].equals("2>")) {
+                    || tokens[i].equals("2>") || tokens[i].equals("2>>")) {
                 redirectIndex = i;
                 operator = tokens[i];
                 break;
             }
         }
 
-        if (redirectIndex == -1) {
+        if (redirectIndex == -1)
+
+        {
             if (tokens.length <= 1) {
                 System.out.println();
             } else {
@@ -96,9 +98,10 @@ public class Main {
                 if (tokens[i].equals(">") || tokens[i].equals("1>")
                         || tokens[i].equals(">>") || tokens[i].equals("1>>")) {
                     outIndex = i;
-                } else if (tokens[i].equals("2>")) {
+                } else if (tokens[i].equals("2>") || tokens[i].equals("2>>")) {
                     errIndex = i;
                 }
+
             }
 
             int cutIndex = -1;
@@ -151,7 +154,13 @@ public class Main {
             }
 
             if (errIndex != -1) {
-                pb.redirectError(new File(tokens[errIndex + 1]));
+                File errFile = new File(tokens[errIndex + 1]);
+
+                if (tokens[errIndex].equals("2>>")) {
+                    pb.redirectError(ProcessBuilder.Redirect.appendTo(errFile));
+                } else {
+                    pb.redirectError(errFile);
+                }
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
@@ -219,7 +228,18 @@ public class Main {
                         i++;
                     }
 
-                    else if (ch == '2' && i + 1 < input.length()
+                    // ---- 2>> ----
+                    else if (ch == '2' && i + 2 < input.length()
+                            && input.charAt(i + 1) == '>'
+                            && input.charAt(i + 2) == '>') {
+
+                        if (current.length() > 0) {
+                            tokens.add(current.toString());
+                            current.setLength(0);
+                        }
+                        tokens.add("2>>");
+                        i += 2;
+                    } else if (ch == '2' && i + 1 < input.length()
                             && input.charAt(i + 1) == '>') {
 
                         if (current.length() > 0) {
