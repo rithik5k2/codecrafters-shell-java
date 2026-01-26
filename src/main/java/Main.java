@@ -29,7 +29,7 @@ public class Main {
             for (String cmd : hs) {
                 if (cmd.startsWith(word)) {
                     candidates.add(new Candidate(cmd));
-                }
+                }f
             }
         }
     }
@@ -290,24 +290,31 @@ public class Main {
                 case IN_DOUBLE_QUOTE:
                     if (ch == '"') {
                         state = State.NORMAL;
+
                     } else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
 
+                            // Bash-style escapes allowed inside double quotes
                             if (next == '"' || next == '\\' || next == '\''
                                     || next == '$' || next == '`') {
+
                                 current.append(next);
-                                i++;
+                                i++; // consume escaped character
+
                             } else {
+                                // keep backslash literally if it doesn't escape a special char
                                 current.append('\\');
                             }
                         } else {
                             current.append('\\');
                         }
+
                     } else {
                         current.append(ch);
                     }
                     break;
+
             }
         }
 
