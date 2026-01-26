@@ -29,7 +29,7 @@ public class Main {
             for (String cmd : hs) {
                 if (cmd.startsWith(word)) {
                     candidates.add(new Candidate(cmd));
-                }f
+                }
             }
         }
     }
