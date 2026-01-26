@@ -2,7 +2,11 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Scanner;
+
+import org.jline.reader.*;
+import org.jline.reader.impl.DefaultParser;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.TerminalBuilder;
 
 public class Main {
 
@@ -15,6 +19,19 @@ public class Main {
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
+    }
+
+    // ------------------ COMPLETER ------------------
+    static class BuiltinCompleter implements Completer {
+        @Override
+        public void complete(LineReader reader, ParsedLine line, java.util.List<Candidate> candidates) {
+            String word = line.word();
+            for (String cmd : hs) {
+                if (cmd.startsWith(word)) {
+                    candidates.add(new Candidate(cmd));
+                }
+            }
+        }
     }
 
     static void executeEchoWithRedirection(String[] tokens) {
@@ -282,13 +299,34 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
-        Scanner scanner = new Scanner(System.in);
+
+        Terminal terminal = TerminalBuilder.builder().system(true).build();
+
+        DefaultParser parser = new DefaultParser();
+        parser.setEscapeChars(new char[0]); // critical for quotes
+
+        LineReader reader = LineReaderBuilder.builder()
+                .terminal(terminal)
+                .parser(parser)
+                .completer(new BuiltinCompleter())
+                .build();
+
+        reader.setOpt(LineReader.Option.DISABLE_EVENT_EXPANSION);
+        reader.setOpt(LineReader.Option.COMPLETE_IN_WORD);
+        reader.setOpt(LineReader.Option.AUTO_FRESH_LINE);
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
         while (true) {
-            System.out.print("$ ");
-            String input = scanner.nextLine();
+            String input;
+
+            try {
+                input = reader.readLine("$ ");
+            } catch (UserInterruptException e) {
+                continue;
+            } catch (EndOfFileException e) {
+                break;
+            }
 
             if (input.trim().isEmpty()) {
                 continue;
