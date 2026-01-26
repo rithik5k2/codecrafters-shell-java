@@ -290,21 +290,28 @@ public class Main {
                     break;
 
                 case IN_DOUBLE_QUOTE:
-                    if (ch == '"')
+                    if (ch == '"') {
                         state = State.NORMAL;
-                    else if (ch == '\\') {
+                    } else if (ch == '\\') {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
+
+                            // Bash-like escapes allowed inside double quotes
                             if (next == '"' || next == '\\' || next == '\'' || next == '$' || next == '`') {
                                 current.append(next);
-                                i++;
-                            } else
+                                i++; // consume escaped char
+                            } else {
+                                // Keep backslash literally if it's not escaping a special char
                                 current.append('\\');
-                        } else
+                            }
+                        } else {
                             current.append('\\');
-                    } else
+                        }
+                    } else {
                         current.append(ch);
+                    }
                     break;
+
             }
         }
 
@@ -357,7 +364,7 @@ public class Main {
                     System.exit(0);
 
                 case "echo":
-                    executeEchoWithRedirection(inputParts); 
+                    executeEchoWithRedirection(inputParts);
                     break;
 
                 case "pwd":
