@@ -136,11 +136,18 @@ public class Main {
                 }
             }
 
+            String execPath = commandTokens[0];
+
             if (resolved != null) {
-                commandTokens[0] = resolved.getAbsolutePath();
+                execPath = resolved.getAbsolutePath();
             }
 
-            ProcessBuilder pb = new ProcessBuilder(commandTokens);
+            // build argv with ORIGINAL argv[0]
+            String[] argv = commandTokens.clone();
+            argv[0] = execPath;
+
+            ProcessBuilder pb = new ProcessBuilder(argv);
+
             pb.directory(currentDirectory.toFile());
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
