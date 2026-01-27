@@ -295,14 +295,15 @@ public class Main {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
 
-                            // inside double quotes, \' must become '
-                            if (next == '\'' || next == '"' || next == '\\'
-                                    || next == '$' || next == '`') {
+                            if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                                // valid escapes in double quotes
                                 current.append(next);
                                 i++;
                             } else {
+                                // keep backslash literally (e.g. \')
                                 current.append('\\');
                             }
+
                         } else {
                             current.append('\\');
                         }
@@ -407,8 +408,10 @@ public class Main {
                             current.append(next);
                             i++;
                         } else {
-                            current.append(ch);
+                            // preserve backslash (for \')
+                            current.append('\\');
                         }
+
                     } else {
                         current.append(ch);
                     }
