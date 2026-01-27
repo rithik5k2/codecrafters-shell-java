@@ -116,7 +116,7 @@ public class Main {
                     ? tokens
                     : Arrays.copyOfRange(tokens, 0, cutIndex);
 
-ProcessBuilder pb = new ProcessBuilder(commandTokens);
+            ProcessBuilder pb = new ProcessBuilder(commandTokens);
 
             pb.directory(currentDirectory.toFile());
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
