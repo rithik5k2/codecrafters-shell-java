@@ -324,6 +324,112 @@ public class Main {
 
         return tokens.toArray(new String[0]);
     }
+    // ----------- ECHO-SPECIFIC TOKENIZER (NO SIDE EFFECTS) -----------
+
+    static String[] tokenizeEcho(String input) {
+        State state = State.NORMAL;
+        StringBuilder current = new StringBuilder();
+        java.util.List<String> tokens = new java.util.ArrayList<>();
+
+        // echo is always first token
+        tokens.add("echo");
+
+        int i = 4; // skip "echo"
+        while (i < input.length() && Character.isWhitespace(input.charAt(i))) {
+            i++;
+        }
+
+        for (; i < input.length(); i++) {
+            char ch = input.charAt(i);
+
+            switch (state) {
+                case NORMAL:
+                    if (ch == '\'') {
+                        state = State.IN_SINGLE_QUOTE;
+                    } else if (ch == '"') {
+                        state = State.IN_DOUBLE_QUOTE;
+                    }
+
+                    else if (ch == '1' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                        flushEcho(tokens, current);
+                        if (i + 2 < input.length() && input.charAt(i + 2) == '>') {
+                            tokens.add("1>>");
+                            i += 2;
+                        } else {
+                            tokens.add("1>");
+                            i++;
+                        }
+                    }
+
+                    else if (ch == '2' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                        flushEcho(tokens, current);
+                        if (i + 2 < input.length() && input.charAt(i + 2) == '>') {
+                            tokens.add("2>>");
+                            i += 2;
+                        } else {
+                            tokens.add("2>");
+                            i++;
+                        }
+                    }
+
+                    else if (ch == '>') {
+                        flushEcho(tokens, current);
+                        if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                            tokens.add(">>");
+                            i++;
+                        } else {
+                            tokens.add(">");
+                        }
+                    }
+
+                    else if (Character.isWhitespace(ch)) {
+                        flushEcho(tokens, current);
+                    }
+
+                    else if (ch == '\\' && i + 1 < input.length()) {
+                        current.append(input.charAt(++i));
+                    }
+
+                    else {
+                        current.append(ch);
+                    }
+                    break;
+
+                case IN_SINGLE_QUOTE:
+                    if (ch == '\'')
+                        state = State.NORMAL;
+                    else
+                        current.append(ch);
+                    break;
+
+                case IN_DOUBLE_QUOTE:
+                    if (ch == '"')
+                        state = State.NORMAL;
+                    else if (ch == '\\' && i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                            current.append(next);
+                            i++;
+                        } else {
+                            current.append(ch);
+                        }
+                    } else {
+                        current.append(ch);
+                    }
+                    break;
+            }
+        }
+
+        flushEcho(tokens, current);
+        return tokens.toArray(new String[0]);
+    }
+
+    static void flushEcho(java.util.List<String> tokens, StringBuilder current) {
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+        }
+    }
 
     public static void main(String[] args) throws Exception {
 
@@ -367,7 +473,8 @@ public class Main {
                     System.exit(0);
 
                 case "echo":
-                    executeEchoWithRedirection(inputParts);
+                    String[] echoParts = tokenizeEcho(input);
+                    executeEchoWithRedirection(echoParts);
                     break;
 
                 case "pwd":
