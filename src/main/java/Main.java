@@ -116,37 +116,7 @@ public class Main {
                     ? tokens
                     : Arrays.copyOfRange(tokens, 0, cutIndex);
 
-            File resolved = null;
-            File local = currentDirectory.resolve(commandTokens[0]).toFile();
-
-            if (local.exists() && local.canExecute()) {
-                resolved = local;
-            }
-
-            if (resolved == null) {
-                String path = System.getenv("PATH");
-                if (path != null) {
-                    for (String dir : path.split(File.pathSeparator)) {
-                        File f = new File(dir, commandTokens[0]);
-                        if (f.exists() && f.canExecute()) {
-                            resolved = f;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            String execPath = commandTokens[0];
-
-            if (resolved != null) {
-                execPath = resolved.getAbsolutePath();
-            }
-
-            // build argv with ORIGINAL argv[0]
-            String[] argv = commandTokens.clone();
-            argv[0] = execPath;
-
-            ProcessBuilder pb = new ProcessBuilder(argv);
+ProcessBuilder pb = new ProcessBuilder(commandTokens);
 
             pb.directory(currentDirectory.toFile());
             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
