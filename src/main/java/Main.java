@@ -295,21 +295,17 @@ public class Main {
                         if (i + 1 < input.length()) {
                             char next = input.charAt(i + 1);
 
-                            // Bash-style escapes allowed inside double quotes
-                            if (next == '"' || next == '\\' || next == '\''
+                            // inside double quotes, \' must become '
+                            if (next == '\'' || next == '"' || next == '\\'
                                     || next == '$' || next == '`') {
-
                                 current.append(next);
-                                i++; // consume escaped character
-
+                                i++;
                             } else {
-                                // keep backslash literally if it doesn't escape a special char
                                 current.append('\\');
                             }
                         } else {
                             current.append('\\');
                         }
-
                     } else {
                         current.append(ch);
                     }
