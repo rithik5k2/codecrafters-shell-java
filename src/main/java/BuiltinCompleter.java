@@ -44,14 +44,17 @@ public class BuiltinCompleter implements Completer {
 
             for (String dir : paths) {
                 File directory = new File(dir);
-                if (!directory.exists() || !directory.isDirectory()) continue;
+                if (!directory.exists() || !directory.isDirectory())
+                    continue;
 
                 File[] files = directory.listFiles();
-                if (files == null) continue;
+                if (files == null)
+                    continue;
 
                 for (File file : files) {
                     String name = file.getName();
-                    if (seen.contains(name)) continue;
+                    if (seen.contains(name))
+                        continue;
 
                     if (name.startsWith(word) && file.isFile() && file.canExecute()) {
                         matches.add(name);
@@ -75,8 +78,7 @@ public class BuiltinCompleter implements Completer {
                     null,
                     " ",
                     null,
-                    true
-            ));
+                    true));
             tabCount = 0;
             return;
         }
@@ -96,8 +98,14 @@ public class BuiltinCompleter implements Completer {
         Terminal terminal = reader.getTerminal();
         terminal.writer().println();
         terminal.writer().println(String.join("  ", matches));
+
+        // 🔑 Reprint prompt and original input
+        terminal.writer().print("$ ");
+        terminal.writer().print(line.line());
+
         terminal.writer().flush();
 
         tabCount = 0;
+
     }
 }
