@@ -7,7 +7,7 @@ public class BuiltinCompleter implements Completer {
 
     private HashSet<String> builtins;
 
-    // State for double-TAB handling
+    // State for multi-tab handling
     private static String lastWord = null;
     private static int tabCount = 0;
 
@@ -20,7 +20,7 @@ public class BuiltinCompleter implements Completer {
 
         String word = line.word();
 
-        // Reset TAB state if word changed
+        // Reset TAB state if the word changed
         if (!word.equals(lastWord)) {
             tabCount = 0;
             lastWord = word;
@@ -29,14 +29,14 @@ public class BuiltinCompleter implements Completer {
         // Collect matches (deduplicated)
         Set<String> matchSet = new HashSet<>();
 
-        // 1️⃣ Builtins
+        // 1️⃣ Builtin commands
         for (String cmd : builtins) {
             if (cmd.startsWith(word)) {
                 matchSet.add(cmd);
             }
         }
 
-        // 2️⃣ PATH executables
+        // 2️⃣ External executables from PATH
         String pathEnv = System.getenv("PATH");
         if (pathEnv != null) {
             for (String dir : pathEnv.split(File.pathSeparator)) {
@@ -55,21 +55,35 @@ public class BuiltinCompleter implements Completer {
             }
         }
 
-        // No matches → let JLine handle bell
-        if (matchSet.isEmpty()) return;
+        // No matches → let JLine ring bell
+        if (matchSet.isEmpty()) {
+            return;
+        }
 
         List<String> matches = new ArrayList<>(matchSet);
 
-        // ✅ SINGLE MATCH → complete immediately
+        // ✅ SINGLE MATCH → complete immediately (GM9)
         if (matches.size() == 1) {
             String m = matches.get(0);
-            candidates.add(new Candidate(m, m, null, null, " ", null, true));
+            candidates.add(new Candidate(
+                    m, m, null, null, " ", null, true
+            ));
             tabCount = 0;
             lastWord = null;
             return;
         }
 
-        // ---- MULTIPLE MATCHES ----
+        // 🔑 PARTIAL COMPLETION (WT6)
+        String lcp = longestCommonPrefix(matches);
+        if (lcp.length() > word.length()) {
+            candidates.add(new Candidate(
+                    lcp, lcp, null, null, null, null, false
+            ));
+            tabCount = 0;
+            return;
+        }
+
+        // ---- MULTIPLE MATCHES (WH6) ----
         tabCount++;
 
         Terminal terminal = reader.getTerminal();
@@ -81,17 +95,32 @@ public class BuiltinCompleter implements Completer {
             return;
         }
 
-        // 📜 Second TAB → list matches
+        // 📜 Second TAB → list all matches
         Collections.sort(matches);
 
         terminal.writer().println();
         terminal.writer().println(String.join("  ", matches));
 
-        // Reprint prompt + original input
+        // Reprint prompt and original input
         terminal.writer().print("$ ");
         terminal.writer().print(line.line());
         terminal.writer().flush();
 
         tabCount = 0;
+    }
+
+    // Helper: longest common prefix
+    private String longestCommonPrefix(List<String> words) {
+        if (words.isEmpty()) return "";
+
+        String prefix = words.get(0);
+
+        for (int i = 1; i < words.size(); i++) {
+            while (!words.get(i).startsWith(prefix)) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+                if (prefix.isEmpty()) return "";
+            }
+        }
+        return prefix;
     }
 }
