@@ -47,7 +47,8 @@ public class Main {
                 break;
             }
 
-            if (input.trim().isEmpty()) continue;
+            if (input.trim().isEmpty())
+                continue;
 
             String[] parts = Tokenizer.tokenizeInput(input);
 
@@ -67,8 +68,10 @@ public class Main {
                     Path target;
                     String home = System.getenv("HOME");
 
-                    if (parts.length < 2 || parts[1].equals("~")) target = Path.of(home);
-                    else if (parts[1].startsWith("~")) target = Path.of(home, parts[1].substring(1));
+                    if (parts.length < 2 || parts[1].equals("~"))
+                        target = Path.of(home);
+                    else if (parts[1].startsWith("~"))
+                        target = Path.of(home, parts[1].substring(1));
                     else {
                         Path p = Path.of(parts[1]);
                         target = p.isAbsolute() ? p : currentDirectory.resolve(p).normalize();
@@ -81,17 +84,30 @@ public class Main {
                     break;
 
                 case "type":
-                    if (parts.length < 2) break;
-                    if (hs.contains(parts[1]))
-                        System.out.println(parts[1] + " is a shell builtin");
-                    else {
+                    if (parts.length < 2)
+                        break;
+
+                    String cmd = parts[1];
+
+                    if (hs.contains(cmd)) {
+                        System.out.println(cmd + " is a shell builtin");
+                    } else {
                         String path = System.getenv("PATH");
-                        for (String p : path.split(File.pathSeparator)) {
-                            File f = new File(p, parts[1]);
-                            if (f.exists() && f.canExecute()) {
-                                System.out.println(parts[1] + " is " + f.getAbsolutePath());
-                                break;
+                        boolean found = false;
+
+                        if (path != null) {
+                            for (String p : path.split(File.pathSeparator)) {
+                                File f = new File(p, cmd);
+                                if (f.exists() && f.canExecute()) {
+                                    System.out.println(cmd + " is " + f.getAbsolutePath());
+                                    found = true;
+                                    break;
+                                }
                             }
+                        }
+
+                        if (!found) {
+                            System.out.println(cmd + ": not found");
                         }
                     }
                     break;
