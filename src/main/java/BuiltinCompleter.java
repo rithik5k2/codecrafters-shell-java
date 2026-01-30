@@ -16,14 +16,16 @@ public class BuiltinCompleter implements Completer {
 
         String word = line.word();
 
-        // 1️⃣ Complete builtin commands
+        // 1️⃣ Builtin commands
         for (String cmd : builtins) {
             if (cmd.startsWith(word)) {
-                candidates.add(new Candidate(cmd + " "));
+                candidates.add(new Candidate(
+                        cmd, cmd, null, null, null, null, true
+                ));
             }
         }
 
-        // 2️⃣ Complete external executables from PATH
+        // 2️⃣ External executables from PATH
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) return;
 
@@ -32,22 +34,19 @@ public class BuiltinCompleter implements Completer {
 
         for (String dir : paths) {
             File directory = new File(dir);
-
-            // PATH entry may not exist
-            if (!directory.exists() || !directory.isDirectory()) {
-                continue;
-            }
+            if (!directory.exists() || !directory.isDirectory()) continue;
 
             File[] files = directory.listFiles();
             if (files == null) continue;
 
             for (File file : files) {
                 String name = file.getName();
-
                 if (seen.contains(name)) continue;
 
                 if (name.startsWith(word) && file.isFile() && file.canExecute()) {
-                    candidates.add(new Candidate(name));
+                    candidates.add(new Candidate(
+                            name, name, null, null, null, null, true
+                    ));
                     seen.add(name);
                 }
             }
