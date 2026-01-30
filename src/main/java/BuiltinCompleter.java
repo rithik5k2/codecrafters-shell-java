@@ -47,7 +47,7 @@ public class BuiltinCompleter implements Completer {
                 if (seen.contains(name)) continue;
 
                 if (name.startsWith(word) && file.isFile() && file.canExecute()) {
-                    candidates.add(new Candidate(name + " "));
+                    candidates.add(new Candidate(name));
                     seen.add(name);
                 }
             }
