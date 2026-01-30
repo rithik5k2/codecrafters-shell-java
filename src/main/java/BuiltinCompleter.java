@@ -21,13 +21,11 @@ public class BuiltinCompleter implements Completer {
         String word = line.word();
         List<String> matches = new ArrayList<>();
 
-        // Reset tab count if word changed
+        // Reset tab state if word changed
         if (!word.equals(lastWord)) {
             tabCount = 0;
             lastWord = word;
         }
-
-        tabCount++;
 
         // 1️⃣ Builtin commands
         for (String cmd : builtins) {
@@ -69,7 +67,7 @@ public class BuiltinCompleter implements Completer {
             return;
         }
 
-        // Single match → complete immediately
+        // ✅ SINGLE MATCH (GM9)
         if (matches.size() == 1) {
             candidates.add(new Candidate(
                     matches.get(0),
@@ -78,14 +76,18 @@ public class BuiltinCompleter implements Completer {
                     null,
                     " ",
                     null,
-                    true));
+                    true
+            ));
             tabCount = 0;
+            lastWord = null;
             return;
         }
 
-        // Multiple matches
+        // ---- MULTIPLE MATCHES ONLY BELOW ----
+        tabCount++;
+
+        // 🔔 First TAB
         if (tabCount == 1) {
-            // 🔔 First TAB → bell
             Terminal terminal = reader.getTerminal();
             terminal.writer().print("\007");
             terminal.writer().flush();
@@ -102,10 +104,8 @@ public class BuiltinCompleter implements Completer {
         // 🔑 Reprint prompt and original input
         terminal.writer().print("$ ");
         terminal.writer().print(line.line());
-
         terminal.writer().flush();
 
         tabCount = 0;
-
     }
 }
