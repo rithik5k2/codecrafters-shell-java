@@ -7,6 +7,7 @@ public class BuiltinCompleter implements Completer {
 
     private HashSet<String> builtins;
 
+    // State for double-TAB handling
     private static String lastWord = null;
     private static int tabCount = 0;
 
@@ -18,21 +19,24 @@ public class BuiltinCompleter implements Completer {
     public void complete(LineReader reader, ParsedLine line, List<Candidate> candidates) {
 
         String word = line.word();
-        Set<String> matchSet = new HashSet<>();
 
+        // Reset TAB state if word changed
         if (!word.equals(lastWord)) {
             tabCount = 0;
             lastWord = word;
         }
 
-        // Builtins
+        // Collect matches (deduplicated)
+        Set<String> matchSet = new HashSet<>();
+
+        // 1️⃣ Builtins
         for (String cmd : builtins) {
             if (cmd.startsWith(word)) {
                 matchSet.add(cmd);
             }
         }
 
-        // External executables
+        // 2️⃣ PATH executables
         String pathEnv = System.getenv("PATH");
         if (pathEnv != null) {
             for (String dir : pathEnv.split(File.pathSeparator)) {
@@ -51,11 +55,12 @@ public class BuiltinCompleter implements Completer {
             }
         }
 
+        // No matches → let JLine handle bell
         if (matchSet.isEmpty()) return;
 
         List<String> matches = new ArrayList<>(matchSet);
 
-        // ✅ SINGLE MATCH (GM9)
+        // ✅ SINGLE MATCH → complete immediately
         if (matches.size() == 1) {
             String m = matches.get(0);
             candidates.add(new Candidate(m, m, null, null, " ", null, true));
@@ -64,23 +69,28 @@ public class BuiltinCompleter implements Completer {
             return;
         }
 
-        // MULTIPLE MATCHES
+        // ---- MULTIPLE MATCHES ----
         tabCount++;
 
+        Terminal terminal = reader.getTerminal();
+
+        // 🔔 First TAB → bell
         if (tabCount == 1) {
-            reader.getTerminal().writer().print("\007");
-            reader.getTerminal().writer().flush();
+            terminal.writer().print("\007");
+            terminal.writer().flush();
             return;
         }
 
+        // 📜 Second TAB → list matches
         Collections.sort(matches);
 
-        Terminal t = reader.getTerminal();
-        t.writer().println();
-        t.writer().println(String.join("  ", matches));
-        t.writer().print("$ ");
-        t.writer().print(line.line());
-        t.writer().flush();
+        terminal.writer().println();
+        terminal.writer().println(String.join("  ", matches));
+
+        // Reprint prompt + original input
+        terminal.writer().print("$ ");
+        terminal.writer().print(line.line());
+        terminal.writer().flush();
 
         tabCount = 0;
     }
