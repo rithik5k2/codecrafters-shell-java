@@ -4,23 +4,82 @@ import java.util.*;
 
 public class ExternalCommandExecutor {
 
-    private static final Set<String> BUILTINS = Set.of("echo", "type", "pwd", "cd", "exit");
+    private static final Set<String> BUILTINS =
+            Set.of("echo", "type", "pwd", "cd", "exit");
 
-    // ================= NORMAL EXECUTION =================
+    /* ======================================================
+       NORMAL EXECUTION (WITH REDIRECTION SUPPORT)
+       ====================================================== */
     public static void execute(String[] tokens, Path currentDirectory) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(tokens);
+            List<String> cmd = new ArrayList<>();
+
+            File stdoutFile = null;
+            File stderrFile = null;
+            boolean stdoutAppend = false;
+            boolean stderrAppend = false;
+
+            for (int i = 0; i < tokens.length; i++) {
+                switch (tokens[i]) {
+                    case ">":
+                    case "1>":
+                        stdoutFile = new File(tokens[++i]);
+                        stdoutAppend = false;
+                        break;
+
+                    case ">>":
+                    case "1>>":
+                        stdoutFile = new File(tokens[++i]);
+                        stdoutAppend = true;
+                        break;
+
+                    case "2>":
+                        stderrFile = new File(tokens[++i]);
+                        stderrAppend = false;
+                        break;
+
+                    case "2>>":
+                        stderrFile = new File(tokens[++i]);
+                        stderrAppend = true;
+                        break;
+
+                    default:
+                        cmd.add(tokens[i]);
+                }
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(currentDirectory.toFile());
+
+            // stdout
+            if (stdoutFile != null) {
+                pb.redirectOutput(stdoutAppend
+                        ? ProcessBuilder.Redirect.appendTo(stdoutFile)
+                        : ProcessBuilder.Redirect.to(stdoutFile));
+            } else {
+                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            }
+
+            // stderr
+            if (stderrFile != null) {
+                pb.redirectError(stderrAppend
+                        ? ProcessBuilder.Redirect.appendTo(stderrFile)
+                        : ProcessBuilder.Redirect.to(stderrFile));
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
+
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             pb.start().waitFor();
+
         } catch (Exception e) {
             System.out.println(tokens[0] + ": command not found");
         }
     }
 
-    // ================= PIPELINE ENTRY =================
+    /* ======================================================
+       PIPELINE ENTRY
+       ====================================================== */
     public static void executePipeline(String[] tokens, Path currentDirectory) {
         try {
             List<String[]> commands = new ArrayList<>();
@@ -36,9 +95,10 @@ public class ExternalCommandExecutor {
             }
             commands.add(cur.toArray(new String[0]));
 
-            boolean hasBuiltin = commands.stream().anyMatch(c -> BUILTINS.contains(c[0]));
+            boolean hasBuiltin =
+                    commands.stream().anyMatch(c -> BUILTINS.contains(c[0]));
 
-            // 🟢 FAST PATH: no builtins → OS pipeline
+            /* ---------- FAST PATH: NO BUILTINS ---------- */
             if (!hasBuiltin) {
                 List<ProcessBuilder> builders = new ArrayList<>();
                 for (String[] cmd : commands) {
@@ -57,7 +117,7 @@ public class ExternalCommandExecutor {
                 return;
             }
 
-            // 🟡 BUILTINS PRESENT
+            /* ---------- BUILTIN PIPELINE ---------- */
             runThreadedPipeline(commands, currentDirectory);
 
         } catch (Exception e) {
@@ -65,7 +125,9 @@ public class ExternalCommandExecutor {
         }
     }
 
-    // ================= THREADED PIPELINE =================
+    /* ======================================================
+       THREADED PIPELINE (BUILTIN SAFE)
+       ====================================================== */
     private static void runThreadedPipeline(
             List<String[]> commands,
             Path currentDirectory) throws Exception {
@@ -91,95 +153,66 @@ public class ExternalCommandExecutor {
             OutputStream out = (idx == n - 1) ? System.out : outs[idx];
 
             threads.add(new Thread(() -> {
-                final Process[] p = new Process[1];
-
+                Process p = null;
                 try {
                     if (builtin) {
-                        runBuiltin(cmd, in, out);
-                        out.flush();
+                        runBuiltin(cmd, out);
 
-                        // drain upstream so it can terminate
+                        // Drain upstream (IMPORTANT for ls | type)
                         if (idx != 0) {
                             byte[] buf = new byte[8192];
-                            while (in.read(buf) != -1) {
-                            }
+                            while (in.read(buf) != -1) {}
                         }
 
                     } else {
                         ProcessBuilder pb = new ProcessBuilder(cmd);
                         pb.directory(currentDirectory.toFile());
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                        p[0] = pb.start();
+                        p = pb.start();
 
-                        // ⭐ FIX: first command must NOT read System.in
+                        // stdin
                         if (idx != 0) {
-                            Thread tIn = new Thread(() -> {
-                                try (OutputStream pin = p[0].getOutputStream()) {
-                                    byte[] buf = new byte[8192];
-                                    int r;
-                                    while ((r = in.read(buf)) != -1) {
-                                        try {
-                                            pin.write(buf, 0, r);
-                                            pin.flush();
-                                        } catch (IOException e) {
-                                            p[0].destroy();
-                                            break;
-                                        }
-                                    }
-                                } catch (Exception ignored) {
-                                }
-                            });
-                            tIn.start();
-                            tIn.join();
-                        } else {
-                            // close stdin for first process
-                            p[0].getOutputStream().close();
-                        }
-
-                        Thread tOut = new Thread(() -> {
-                            try (InputStream pout = p[0].getInputStream()) {
+                            try (OutputStream pin = p.getOutputStream()) {
                                 byte[] buf = new byte[8192];
                                 int r;
-                                while ((r = pout.read(buf)) != -1) {
-                                    try {
-                                        out.write(buf, 0, r);
-                                        out.flush();
-                                    } catch (IOException e) {
-                                        p[0].destroy();
-                                        break;
-                                    }
+                                while ((r = in.read(buf)) != -1) {
+                                    pin.write(buf, 0, r);
+                                    pin.flush();
                                 }
-                            } catch (Exception ignored) {
                             }
-                        });
+                        } else {
+                            p.getOutputStream().close();
+                        }
 
-                        tOut.start();
-                        tOut.join();
-                        p[0].waitFor();
+                        // stdout
+                        try (InputStream pout = p.getInputStream()) {
+                            byte[] buf = new byte[8192];
+                            int r;
+                            while ((r = pout.read(buf)) != -1) {
+                                out.write(buf, 0, r);
+                                out.flush();
+                            }
+                        }
+
+                        p.waitFor();
                     }
 
-                    if (idx < n - 1)
-                        out.close();
+                    if (idx < n - 1) out.close();
 
                 } catch (Exception ignored) {
-                    if (p[0] != null)
-                        p[0].destroy();
+                    if (p != null) p.destroy();
                 }
             }));
         }
 
-        for (Thread t : threads)
-            t.start();
-        for (Thread t : threads)
-            t.join();
+        for (Thread t : threads) t.start();
+        for (Thread t : threads) t.join();
     }
 
-    // ================= BUILTIN EXECUTION =================
-    private static void runBuiltin(
-            String[] cmd,
-            InputStream in,
-            OutputStream out) {
-
+    /* ======================================================
+       BUILTIN EXECUTION (PIPELINE SAFE)
+       ====================================================== */
+    private static void runBuiltin(String[] cmd, OutputStream out) {
         PrintWriter w = new PrintWriter(out, true);
 
         switch (cmd[0]) {
@@ -192,9 +225,9 @@ public class ExternalCommandExecutor {
                 break;
 
             case "type":
-                if (cmd.length < 2)
-                    return;
+                if (cmd.length < 2) return;
                 String target = cmd[1];
+
                 if (BUILTINS.contains(target)) {
                     w.println(target + " is a shell builtin");
                 } else {
