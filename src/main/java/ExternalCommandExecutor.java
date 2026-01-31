@@ -55,7 +55,7 @@ public class ExternalCommandExecutor {
     // ---------------- MULTI-STAGE PIPELINE ----------------
     public static void executePipeline(String[] tokens, Path currentDirectory) {
         try {
-            // -------- Split pipeline --------
+            // ---- split pipeline ----
             java.util.List<String[]> commands = new java.util.ArrayList<>();
             java.util.List<String> current = new java.util.ArrayList<>();
 
@@ -71,7 +71,7 @@ public class ExternalCommandExecutor {
 
             int n = commands.size();
 
-            // -------- Create pipes --------
+            // ---- pipes ----
             PipedInputStream[] inputs = new PipedInputStream[n - 1];
             PipedOutputStream[] outputs = new PipedOutputStream[n - 1];
 
@@ -82,7 +82,6 @@ public class ExternalCommandExecutor {
 
             Thread[] threads = new Thread[n];
 
-            // -------- Create stages --------
             for (int i = 0; i < n; i++) {
                 final int idx = i;
                 final String[] cmd = commands.get(i);
@@ -92,15 +91,15 @@ public class ExternalCommandExecutor {
                 OutputStream out = (idx == n - 1) ? System.out : outputs[idx];
 
                 threads[idx] = new Thread(() -> {
+                    Process p = null;
                     try {
                         if (isBuiltin) {
                             Main.runBuiltin(cmd, in, out);
 
-                            // Drain input if builtin ignores it
+                            // drain input so upstream can finish
                             if (idx != 0) {
                                 byte[] buf = new byte[8192];
-                                while (in.read(buf) != -1) {
-                                }
+                                while (in.read(buf) != -1) {}
                             }
 
                         } else {
@@ -108,9 +107,9 @@ public class ExternalCommandExecutor {
                             pb.directory(currentDirectory.toFile());
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
-                            Process p = pb.start();
+                            p = pb.start();
 
-                            // Pipe stdin ONLY if not first command
+                            // feed stdin ONLY if not first
                             if (idx != 0) {
                                 try (OutputStream procIn = p.getOutputStream()) {
                                     byte[] buf = new byte[8192];
@@ -122,38 +121,38 @@ public class ExternalCommandExecutor {
                                 }
                             }
 
-                            // Read stdout
+                            // read stdout
                             try (InputStream procOut = p.getInputStream()) {
                                 byte[] buf = new byte[8192];
                                 int r;
                                 while ((r = procOut.read(buf)) != -1) {
-                                    out.write(buf, 0, r);
-                                    out.flush();
+                                    try {
+                                        out.write(buf, 0, r);
+                                        out.flush();
+                                    } catch (IOException brokenPipe) {
+                                        // downstream exited (head)
+                                        if (p != null) p.destroy();
+                                        break;
+                                    }
                                 }
                             }
 
                             p.waitFor();
                         }
 
-                        // Close output to signal EOF downstream
                         if (idx < n - 1) {
                             out.close();
                         }
 
-                    } catch (Exception ignored) {
-                    }
+                    } catch (Exception ignored) {}
                 });
             }
 
-            // -------- Run pipeline --------
-            for (Thread t : threads)
-                t.start();
-            for (Thread t : threads)
-                t.join();
+            for (Thread t : threads) t.start();
+            for (Thread t : threads) t.join();
 
         } catch (Exception e) {
             System.out.println("command not found");
         }
     }
-
 }
