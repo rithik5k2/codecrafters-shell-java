@@ -94,12 +94,14 @@ public class ExternalCommandExecutor {
                 threads[idx] = new Thread(() -> {
                     try {
                         if (isBuiltin) {
-                            // Run builtin
                             Main.runBuiltin(cmd, in, out);
 
                             // Drain input if builtin ignores it
-                            byte[] buf = new byte[8192];
-                            while (in.read(buf) != -1) {}
+                            if (idx != 0) {
+                                byte[] buf = new byte[8192];
+                                while (in.read(buf) != -1) {
+                                }
+                            }
 
                         } else {
                             ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -108,13 +110,15 @@ public class ExternalCommandExecutor {
 
                             Process p = pb.start();
 
-                            // Feed stdin
-                            try (OutputStream procIn = p.getOutputStream()) {
-                                byte[] buf = new byte[8192];
-                                int r;
-                                while ((r = in.read(buf)) != -1) {
-                                    procIn.write(buf, 0, r);
-                                    procIn.flush();
+                            // Pipe stdin ONLY if not first command
+                            if (idx != 0) {
+                                try (OutputStream procIn = p.getOutputStream()) {
+                                    byte[] buf = new byte[8192];
+                                    int r;
+                                    while ((r = in.read(buf)) != -1) {
+                                        procIn.write(buf, 0, r);
+                                        procIn.flush();
+                                    }
                                 }
                             }
 
@@ -131,21 +135,25 @@ public class ExternalCommandExecutor {
                             p.waitFor();
                         }
 
-                        // Close output to signal EOF
+                        // Close output to signal EOF downstream
                         if (idx < n - 1) {
                             out.close();
                         }
 
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                    }
                 });
             }
 
             // -------- Run pipeline --------
-            for (Thread t : threads) t.start();
-            for (Thread t : threads) t.join();
+            for (Thread t : threads)
+                t.start();
+            for (Thread t : threads)
+                t.join();
 
         } catch (Exception e) {
             System.out.println("command not found");
         }
     }
+
 }
