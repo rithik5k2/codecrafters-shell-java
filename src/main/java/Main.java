@@ -1,6 +1,11 @@
-import java.io.*;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintWriter;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.jline.reader.*;
 import org.jline.reader.impl.DefaultParser;
@@ -21,12 +26,13 @@ public class Main {
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
-        hs.add("history"); // ✅ required
+        hs.add("history"); // ✅ added
     }
 
     public static boolean containsPipe(String[] tokens) {
         for (String t : tokens) {
-            if (t.equals("|")) return true;
+            if (t.equals("|"))
+                return true;
         }
         return false;
     }
@@ -39,31 +45,39 @@ public class Main {
         switch (cmd[0]) {
 
             case "echo":
-                writer.println(
-                        cmd.length > 1
-                                ? String.join(" ", Arrays.copyOfRange(cmd, 1, cmd.length))
-                                : ""
-                );
+                if (cmd.length > 1) {
+                    writer.println(String.join(" ",
+                            java.util.Arrays.copyOfRange(cmd, 1, cmd.length)));
+                } else {
+                    writer.println();
+                }
                 break;
 
             case "type":
-                if (cmd.length < 2) return;
+                if (cmd.length < 2)
+                    return;
 
                 String target = cmd[1];
                 if (hs.contains(target)) {
                     writer.println(target + " is a shell builtin");
                 } else {
                     String path = System.getenv("PATH");
+                    boolean found = false;
+
                     if (path != null) {
                         for (String p : path.split(File.pathSeparator)) {
                             File f = new File(p, target);
                             if (f.exists() && f.canExecute()) {
                                 writer.println(target + " is " + f.getAbsolutePath());
-                                return;
+                                found = true;
+                                break;
                             }
                         }
                     }
-                    writer.println(target + ": not found");
+
+                    if (!found) {
+                        writer.println(target + ": not found");
+                    }
                 }
                 break;
         }
@@ -96,15 +110,15 @@ public class Main {
                 break;
             }
 
-            if (input.trim().isEmpty()) continue;
+            if (input.trim().isEmpty())
+                continue;
 
-            // ✅ ADD TO HISTORY (both lists)
+            // ✅ SAVE TO HISTORY
             history.add(input);
-            reader.getHistory().add(input);
 
             String[] parts = Tokenizer.tokenizeInput(input);
 
-            // 🔑 PIPELINES FIRST
+            // 🔑 PIPELINES FIRST (BUILTINS INCLUDED)
             if (containsPipe(parts)) {
                 ExternalCommandExecutor.executePipeline(parts, currentDirectory);
                 continue;
@@ -145,7 +159,8 @@ public class Main {
                     break;
 
                 case "type":
-                    if (parts.length < 2) break;
+                    if (parts.length < 2)
+                        break;
 
                     String cmd = parts[1];
                     if (hs.contains(cmd)) {
@@ -172,39 +187,20 @@ public class Main {
                     break;
 
                 case "history":
-
-                    // history -r <file>
-                    if (parts.length == 3 && parts[1].equals("-r")) {
-                        try (BufferedReader br = new BufferedReader(new FileReader(parts[2]))) {
-                            String line;
-                            while ((line = br.readLine()) != null) {
-                                if (line.trim().isEmpty()) continue;
-
-                                history.add(line);
-                                reader.getHistory().add(line);
-                            }
-                        } catch (IOException e) {
-                            System.out.println("history: cannot read file");
-                        }
-                        break;
-                    }
-
                     int total = history.size();
 
-                    // history <n>
-                    if (parts.length == 2) {
+                    if (parts.length == 1) {
+                        // full history
+                        for (int i = 0; i < total; i++) {
+                            System.out.printf("%5d  %s%n", i + 1, history.get(i));
+                        }
+                    } else {
                         int n = Integer.parseInt(parts[1]);
                         int start = Math.max(0, total - n);
 
                         for (int i = start; i < total; i++) {
                             System.out.printf("%5d  %s%n", i + 1, history.get(i));
                         }
-                        break;
-                    }
-
-                    // history
-                    for (int i = 0; i < total; i++) {
-                        System.out.printf("%5d  %s%n", i + 1, history.get(i));
                     }
                     break;
 
