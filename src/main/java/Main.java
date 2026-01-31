@@ -14,6 +14,7 @@ public class Main {
 
     // ✅ HISTORY STORAGE
     static List<String> history = new ArrayList<>();
+    static int lastAppendedIndex = 0; // ⭐ REQUIRED for history -a
 
     static {
         hs.add("echo");
@@ -185,7 +186,7 @@ public class Main {
                         break;
                     }
 
-                    // ✅ history -w <file>
+                    // history -w <file> (overwrite)
                     if (parts.length == 3 && parts[1].equals("-w")) {
                         try (PrintWriter pw = new PrintWriter(new FileWriter(parts[2]))) {
                             for (String h : history) {
@@ -193,6 +194,19 @@ public class Main {
                             }
                         } catch (IOException e) {
                             System.out.println("history: cannot write file");
+                        }
+                        break;
+                    }
+
+                    // ⭐ history -a <file> (append NEW entries only)
+                    if (parts.length == 3 && parts[1].equals("-a")) {
+                        try (PrintWriter pw = new PrintWriter(new FileWriter(parts[2], true))) {
+                            for (int i = lastAppendedIndex; i < history.size(); i++) {
+                                pw.println(history.get(i));
+                            }
+                            lastAppendedIndex = history.size();
+                        } catch (IOException e) {
+                            System.out.println("history: cannot append file");
                         }
                         break;
                     }
