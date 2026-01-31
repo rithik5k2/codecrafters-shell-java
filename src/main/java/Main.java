@@ -12,9 +12,10 @@ public class Main {
     static HashSet<String> hs = new HashSet<>();
     static Path currentDirectory;
 
-    // ✅ HISTORY STORAGE
+    // ===== HISTORY =====
     static List<String> history = new ArrayList<>();
-    static int lastAppendedIndex = 0; // ⭐ REQUIRED for history -a
+    static int lastAppendedIndex = 0;
+    static String histFile = System.getenv("HISTFILE");
 
     static {
         hs.add("echo");
@@ -26,9 +27,7 @@ public class Main {
     }
 
     public static boolean containsPipe(String[] tokens) {
-        for (String t : tokens) {
-            if (t.equals("|")) return true;
-        }
+        for (String t : tokens) if (t.equals("|")) return true;
         return false;
     }
 
@@ -84,6 +83,22 @@ public class Main {
 
         currentDirectory = Path.of(".").toAbsolutePath().normalize();
 
+        // ===== LOAD HISTORY FROM HISTFILE ON STARTUP =====
+        if (histFile != null) {
+            File f = new File(histFile);
+            if (f.exists()) {
+                try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        if (line.trim().isEmpty()) continue;
+                        history.add(line);
+                        reader.getHistory().add(line);
+                    }
+                }
+            }
+            lastAppendedIndex = history.size();
+        }
+
         while (true) {
             String input;
             try {
@@ -96,13 +111,13 @@ public class Main {
 
             if (input.trim().isEmpty()) continue;
 
-            // ✅ ADD TO HISTORY (memory + JLine)
+            // ===== ADD TO HISTORY =====
             history.add(input);
             reader.getHistory().add(input);
 
             String[] parts = Tokenizer.tokenizeInput(input);
 
-            // 🔑 PIPELINES FIRST
+            // PIPELINES FIRST
             if (containsPipe(parts)) {
                 ExternalCommandExecutor.executePipeline(parts, currentDirectory);
                 continue;
@@ -111,6 +126,14 @@ public class Main {
             switch (parts[0]) {
 
                 case "exit":
+                    // ===== APPEND HISTORY TO HISTFILE ON EXIT =====
+                    if (histFile != null) {
+                        try (PrintWriter pw = new PrintWriter(new FileWriter(histFile, true))) {
+                            for (int i = lastAppendedIndex; i < history.size(); i++) {
+                                pw.println(history.get(i));
+                            }
+                        }
+                    }
                     System.exit(0);
 
                 case "echo":
@@ -144,14 +167,12 @@ public class Main {
 
                 case "type":
                     if (parts.length < 2) break;
-
                     String cmd = parts[1];
                     if (hs.contains(cmd)) {
                         System.out.println(cmd + " is a shell builtin");
                     } else {
                         String path = System.getenv("PATH");
                         boolean found = false;
-
                         if (path != null) {
                             for (String p : path.split(File.pathSeparator)) {
                                 File f = new File(p, cmd);
@@ -162,16 +183,13 @@ public class Main {
                                 }
                             }
                         }
-
-                        if (!found) {
-                            System.out.println(cmd + ": not found");
-                        }
+                        if (!found) System.out.println(cmd + ": not found");
                     }
                     break;
 
                 case "history":
 
-                    // history -r <file>
+                    // history -r file
                     if (parts.length == 3 && parts[1].equals("-r")) {
                         try (BufferedReader br = new BufferedReader(new FileReader(parts[2]))) {
                             String line;
@@ -180,40 +198,32 @@ public class Main {
                                 history.add(line);
                                 reader.getHistory().add(line);
                             }
-                        } catch (IOException e) {
-                            System.out.println("history: cannot read file");
                         }
                         break;
                     }
 
-                    // history -w <file> (overwrite)
+                    // history -w file
                     if (parts.length == 3 && parts[1].equals("-w")) {
                         try (PrintWriter pw = new PrintWriter(new FileWriter(parts[2]))) {
-                            for (String h : history) {
-                                pw.println(h);
-                            }
-                        } catch (IOException e) {
-                            System.out.println("history: cannot write file");
+                            for (String h : history) pw.println(h);
                         }
                         break;
                     }
 
-                    // ⭐ history -a <file> (append NEW entries only)
+                    // history -a file
                     if (parts.length == 3 && parts[1].equals("-a")) {
                         try (PrintWriter pw = new PrintWriter(new FileWriter(parts[2], true))) {
                             for (int i = lastAppendedIndex; i < history.size(); i++) {
                                 pw.println(history.get(i));
                             }
                             lastAppendedIndex = history.size();
-                        } catch (IOException e) {
-                            System.out.println("history: cannot append file");
                         }
                         break;
                     }
 
                     int total = history.size();
 
-                    // history <n>
+                    // history n
                     if (parts.length == 2) {
                         int n = Integer.parseInt(parts[1]);
                         int start = Math.max(0, total - n);
