@@ -5,8 +5,7 @@ import java.util.*;
 public class ExternalCommandExecutor {
 
     // ---------------- BUILTINS ----------------
-    private static final Set<String> BUILTINS =
-            Set.of("echo", "type", "pwd", "cd", "exit");
+    private static final Set<String> BUILTINS = Set.of("echo", "type", "pwd", "cd", "exit");
 
     // ---------------- NORMAL EXECUTION ----------------
     public static void execute(String[] tokens, Path currentDirectory) {
@@ -14,8 +13,10 @@ public class ExternalCommandExecutor {
             int outIndex = -1, errIndex = -1;
 
             for (int i = 0; i < tokens.length; i++) {
-                if (tokens[i].matches("(>|1>|>>|1>>)")) outIndex = i;
-                else if (tokens[i].matches("(2>|2>>)")) errIndex = i;
+                if (tokens[i].matches("(>|1>|>>|1>>)"))
+                    outIndex = i;
+                else if (tokens[i].matches("(2>|2>>)"))
+                    errIndex = i;
             }
 
             int cutIndex = (outIndex != -1 && errIndex != -1)
@@ -102,7 +103,8 @@ public class ExternalCommandExecutor {
                             // Drain input so upstream can terminate
                             if (idx != 0) {
                                 byte[] buf = new byte[8192];
-                                while (in.read(buf) != -1) {}
+                                while (in.read(buf) != -1) {
+                                }
                             }
 
                         } else {
@@ -118,9 +120,16 @@ public class ExternalCommandExecutor {
                                     byte[] buf = new byte[8192];
                                     int r;
                                     while ((r = in.read(buf)) != -1) {
-                                        procIn.write(buf, 0, r);
-                                        procIn.flush();
+                                        try {
+                                            procIn.write(buf, 0, r);
+                                            procIn.flush();
+                                        } catch (IOException brokenPipe) {
+                                            // downstream (head) exited
+                                            p.destroy(); // 🔑 KILL tail -f
+                                            break;
+                                        }
                                     }
+
                                 }
                             }
 
@@ -134,7 +143,8 @@ public class ExternalCommandExecutor {
                                         out.flush();
                                     } catch (IOException brokenPipe) {
                                         // downstream exited (head)
-                                        if (p != null) p.destroy();
+                                        if (p != null)
+                                            p.destroy();
                                         break;
                                     }
                                 }
@@ -143,14 +153,18 @@ public class ExternalCommandExecutor {
                             p.waitFor();
                         }
 
-                        if (idx < n - 1) out.close();
+                        if (idx < n - 1)
+                            out.close();
 
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                    }
                 });
             }
 
-            for (Thread t : threads) t.start();
-            for (Thread t : threads) t.join();
+            for (Thread t : threads)
+                t.start();
+            for (Thread t : threads)
+                t.join();
 
         } catch (Exception e) {
             System.out.println("command not found");
@@ -177,7 +191,8 @@ public class ExternalCommandExecutor {
                 break;
 
             case "type":
-                if (cmd.length < 2) return;
+                if (cmd.length < 2)
+                    return;
 
                 String target = cmd[1];
                 if (BUILTINS.contains(target)) {
