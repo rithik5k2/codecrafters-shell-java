@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 public class ExternalCommandExecutor {
 
-    // ---------------- NORMAL EXECUTION (UNCHANGED) ----------------
+    // ---------------- NORMAL EXECUTION ----------------
     public static void execute(String[] tokens, Path currentDirectory) {
         try {
             int outIndex = -1, errIndex = -1;
@@ -20,7 +20,9 @@ public class ExternalCommandExecutor {
                     ? Math.min(outIndex, errIndex)
                     : Math.max(outIndex, errIndex);
 
-            String[] cmd = (cutIndex == -1) ? tokens : Arrays.copyOfRange(tokens, 0, cutIndex);
+            String[] cmd = (cutIndex == -1)
+                    ? tokens
+                    : Arrays.copyOfRange(tokens, 0, cutIndex);
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(currentDirectory.toFile());
@@ -50,7 +52,7 @@ public class ExternalCommandExecutor {
         }
     }
 
-    // ---------------- PIPELINE EXECUTION (NEW) ----------------
+    // ---------------- PIPELINE EXECUTION ----------------
     public static void executePipeline(String[] tokens, Path currentDirectory) {
         try {
             int pipeIndex = -1;
@@ -64,40 +66,88 @@ public class ExternalCommandExecutor {
             String[] leftCmd = Arrays.copyOfRange(tokens, 0, pipeIndex);
             String[] rightCmd = Arrays.copyOfRange(tokens, pipeIndex + 1, tokens.length);
 
-            ProcessBuilder pb1 = new ProcessBuilder(leftCmd);
-            ProcessBuilder pb2 = new ProcessBuilder(rightCmd);
+            boolean leftBuiltin = Main.hs.contains(leftCmd[0]);
+            boolean rightBuiltin = Main.hs.contains(rightCmd[0]);
 
-            pb1.directory(currentDirectory.toFile());
-            pb2.directory(currentDirectory.toFile());
+            PipedOutputStream pipeOut = new PipedOutputStream();
+            PipedInputStream pipeIn = new PipedInputStream(pipeOut);
 
-            pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-            pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-            pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            Thread leftThread;
+            Thread rightThread;
 
-            Process p1 = pb1.start();
-            Process p2 = pb2.start();
+            // ---------- LEFT SIDE ----------
+            if (leftBuiltin) {
+                leftThread = new Thread(() -> {
+                    try {
+                        Main.runBuiltin(leftCmd, System.in, pipeOut);
+                        pipeOut.close();
+                    } catch (Exception ignored) {}
+                });
+            } else {
+                leftThread = new Thread(() -> {
+                    try {
+                        ProcessBuilder pb = new ProcessBuilder(leftCmd);
+                        pb.directory(currentDirectory.toFile());
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
-            // 🔑 PIPE: stdout of p1 → stdin of p2 (STREAMING)
-            Thread pipeThread = new Thread(() -> {
-                try (InputStream in = p1.getInputStream();
-                     OutputStream out = p2.getOutputStream()) {
+                        Process p = pb.start();
+                        try (InputStream in = p.getInputStream()) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) != -1) {
+                                pipeOut.write(buf, 0, n);
+                                pipeOut.flush();
+                            }
+                        }
+                        pipeOut.close();
+                        p.waitFor();
+                    } catch (Exception ignored) {}
+                });
+            }
 
-                    byte[] buffer = new byte[8192];
-                    int n;
-                    while ((n = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, n);
-                        out.flush();
-                    }
+            // ---------- RIGHT SIDE ----------
+            if (rightBuiltin) {
+                rightThread = new Thread(() -> {
+                    try {
+                        // Run builtin FIRST
+                        Main.runBuiltin(rightCmd, pipeIn, System.out);
 
-                } catch (IOException ignored) {
-                }
-            });
+                        // Drain remaining input so left side can finish
+                        byte[] buf = new byte[8192];
+                        while (pipeIn.read(buf) != -1) {}
 
-            pipeThread.start();
+                        pipeIn.close();
+                    } catch (Exception ignored) {}
+                });
+            } else {
+                rightThread = new Thread(() -> {
+                    try {
+                        ProcessBuilder pb = new ProcessBuilder(rightCmd);
+                        pb.directory(currentDirectory.toFile());
+                        pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
-            // Wait for right side of pipeline
-            p2.waitFor();
-            p1.destroy();
+                        Process p = pb.start();
+                        try (OutputStream out = p.getOutputStream()) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = pipeIn.read(buf)) != -1) {
+                                out.write(buf, 0, n);
+                                out.flush();
+                            }
+                        }
+                        pipeIn.close();
+                        p.waitFor();
+                    } catch (Exception ignored) {}
+                });
+            }
+
+            leftThread.start();
+            rightThread.start();
+
+            leftThread.join();
+            rightThread.join();
 
         } catch (Exception e) {
             System.out.println("command not found");

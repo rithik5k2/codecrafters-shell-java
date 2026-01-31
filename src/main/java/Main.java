@@ -1,4 +1,7 @@
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.HashSet;
 
@@ -19,13 +22,58 @@ public class Main {
         hs.add("pwd");
         hs.add("cd");
     }
-    public static boolean containsPipe(String[] tokens) {
-    for (String t : tokens) {
-        if (t.equals("|")) return true;
-    }
-    return false;
-}
 
+    public static boolean containsPipe(String[] tokens) {
+        for (String t : tokens) {
+            if (t.equals("|")) return true;
+        }
+        return false;
+    }
+
+    // Used ONLY inside pipelines
+    static void runBuiltin(String[] cmd, InputStream in, OutputStream out) throws Exception {
+
+        PrintWriter writer = new PrintWriter(out, true);
+
+        switch (cmd[0]) {
+
+            case "echo":
+                if (cmd.length > 1) {
+                    writer.println(String.join(" ",
+                            java.util.Arrays.copyOfRange(cmd, 1, cmd.length)));
+                } else {
+                    writer.println();
+                }
+                break;
+
+            case "type":
+                if (cmd.length < 2) return;
+
+                String target = cmd[1];
+                if (hs.contains(target)) {
+                    writer.println(target + " is a shell builtin");
+                } else {
+                    String path = System.getenv("PATH");
+                    boolean found = false;
+
+                    if (path != null) {
+                        for (String p : path.split(File.pathSeparator)) {
+                            File f = new File(p, target);
+                            if (f.exists() && f.canExecute()) {
+                                writer.println(target + " is " + f.getAbsolutePath());
+                                found = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!found) {
+                        writer.println(target + ": not found");
+                    }
+                }
+                break;
+        }
+    }
 
     public static void main(String[] args) throws Exception {
 
@@ -54,12 +102,18 @@ public class Main {
                 break;
             }
 
-            if (input.trim().isEmpty())
-                continue;
+            if (input.trim().isEmpty()) continue;
 
             String[] parts = Tokenizer.tokenizeInput(input);
 
+            // 🔑 PIPELINES FIRST (BUILTINS INCLUDED)
+            if (containsPipe(parts)) {
+                ExternalCommandExecutor.executePipeline(parts, currentDirectory);
+                continue;
+            }
+
             switch (parts[0]) {
+
                 case "exit":
                     System.exit(0);
 
@@ -81,7 +135,9 @@ public class Main {
                         target = Path.of(home, parts[1].substring(1));
                     else {
                         Path p = Path.of(parts[1]);
-                        target = p.isAbsolute() ? p : currentDirectory.resolve(p).normalize();
+                        target = p.isAbsolute()
+                                ? p
+                                : currentDirectory.resolve(p).normalize();
                     }
 
                     if (target.toFile().exists() && target.toFile().isDirectory())
@@ -91,11 +147,9 @@ public class Main {
                     break;
 
                 case "type":
-                    if (parts.length < 2)
-                        break;
+                    if (parts.length < 2) break;
 
                     String cmd = parts[1];
-
                     if (hs.contains(cmd)) {
                         System.out.println(cmd + " is a shell builtin");
                     } else {
@@ -120,12 +174,7 @@ public class Main {
                     break;
 
                 default:
-                    if (containsPipe(parts)) {
-                        ExternalCommandExecutor.executePipeline(parts, currentDirectory);
-                    } else {
-                        ExternalCommandExecutor.execute(parts, currentDirectory);
-                    }
-
+                    ExternalCommandExecutor.execute(parts, currentDirectory);
             }
         }
     }
