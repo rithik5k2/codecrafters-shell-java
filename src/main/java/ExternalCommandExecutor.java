@@ -23,9 +23,8 @@ public class ExternalCommandExecutor {
 
     // ---------------- PIPELINE ENTRY ----------------
     public static void executePipeline(String[] tokens, Path currentDirectory) {
-
         try {
-            // ---- Split pipeline ----
+            // Split pipeline
             List<String[]> commands = new ArrayList<>();
             List<String> cur = new ArrayList<>();
 
@@ -39,14 +38,12 @@ public class ExternalCommandExecutor {
             }
             commands.add(cur.toArray(new String[0]));
 
-            // ---- Check for builtins ----
-            boolean hasBuiltin = commands.stream()
-                    .anyMatch(c -> BUILTINS.contains(c[0]));
+            boolean hasBuiltin =
+                    commands.stream().anyMatch(c -> BUILTINS.contains(c[0]));
 
-            // 🟢 NO BUILTINS → OS PIPELINE
+            // 🟢 FAST PATH: no builtins → OS pipeline
             if (!hasBuiltin) {
                 List<ProcessBuilder> builders = new ArrayList<>();
-
                 for (String[] cmd : commands) {
                     ProcessBuilder pb = new ProcessBuilder(cmd);
                     pb.directory(currentDirectory.toFile());
@@ -58,12 +55,12 @@ public class ExternalCommandExecutor {
                 builders.get(builders.size() - 1)
                         .redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
-                List<Process> processes = ProcessBuilder.startPipeline(builders);
-                processes.get(processes.size() - 1).waitFor();
+                List<Process> ps = ProcessBuilder.startPipeline(builders);
+                ps.get(ps.size() - 1).waitFor();
                 return;
             }
 
-            // 🟡 BUILTIN PRESENT → THREADED PIPELINE
+            // 🟡 BUILTINS PRESENT → THREADED PIPELINE
             runThreadedPipeline(commands, currentDirectory);
 
         } catch (Exception e) {
@@ -71,19 +68,19 @@ public class ExternalCommandExecutor {
         }
     }
 
-    // ---------------- THREADED PIPELINE (BUILTINS) ----------------
+    // ---------------- THREADED PIPELINE ----------------
     private static void runThreadedPipeline(
             List<String[]> commands,
             Path currentDirectory) throws Exception {
 
         int n = commands.size();
 
-        PipedInputStream[] inputs = new PipedInputStream[n - 1];
-        PipedOutputStream[] outputs = new PipedOutputStream[n - 1];
+        PipedInputStream[] ins = new PipedInputStream[n - 1];
+        PipedOutputStream[] outs = new PipedOutputStream[n - 1];
 
         for (int i = 0; i < n - 1; i++) {
-            outputs[i] = new PipedOutputStream();
-            inputs[i] = new PipedInputStream(outputs[i]);
+            outs[i] = new PipedOutputStream();
+            ins[i] = new PipedInputStream(outs[i]);
         }
 
         List<Thread> threads = new ArrayList<>();
@@ -93,70 +90,68 @@ public class ExternalCommandExecutor {
             final String[] cmd = commands.get(i);
             final boolean builtin = BUILTINS.contains(cmd[0]);
 
-            InputStream in = (idx == 0) ? System.in : inputs[idx - 1];
-            OutputStream out = (idx == n - 1) ? System.out : outputs[idx];
-
-            if (builtin) {
-                threads.add(new Thread(() -> {
-                    try {
-                        runBuiltin(cmd, in, out);
-                        if (idx < n - 1) out.close();
-                    } catch (Exception ignored) {}
-                }));
-                continue;
-            }
+            InputStream in = (idx == 0) ? System.in : ins[idx - 1];
+            OutputStream out = (idx == n - 1) ? System.out : outs[idx];
 
             threads.add(new Thread(() -> {
                 Process p = null;
                 try {
-                    ProcessBuilder pb = new ProcessBuilder(cmd);
-                    pb.directory(currentDirectory.toFile());
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    p = pb.start();
+                    if (builtin) {
+                        runBuiltin(cmd, in, out);
 
-                    Process proc = p;
-
-                    // stdin pump
-                    Thread inThread = new Thread(() -> {
-                        try (OutputStream pin = proc.getOutputStream()) {
+                        // 🔑 drain stdin so upstream can finish
+                        if (idx != 0) {
                             byte[] buf = new byte[8192];
-                            int r;
-                            while ((r = in.read(buf)) != -1) {
-                                try {
-                                    pin.write(buf, 0, r);
-                                    pin.flush();
-                                } catch (IOException e) {
-                                    proc.destroy();
-                                    break;
+                            while (in.read(buf) != -1) {}
+                        }
+
+                    } else {
+                        ProcessBuilder pb = new ProcessBuilder(cmd);
+                        pb.directory(currentDirectory.toFile());
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        p = pb.start();
+
+                        // stdin pump
+                        Thread tIn = new Thread(() -> {
+                            try (OutputStream pin = p.getOutputStream()) {
+                                byte[] buf = new byte[8192];
+                                int r;
+                                while ((r = in.read(buf)) != -1) {
+                                    try {
+                                        pin.write(buf, 0, r);
+                                        pin.flush();
+                                    } catch (IOException e) {
+                                        p.destroy();
+                                        break;
+                                    }
                                 }
-                            }
-                        } catch (Exception ignored) {}
-                    });
+                            } catch (Exception ignored) {}
+                        });
 
-                    // stdout pump
-                    Thread outThread = new Thread(() -> {
-                        try (InputStream pout = proc.getInputStream()) {
-                            byte[] buf = new byte[8192];
-                            int r;
-                            while ((r = pout.read(buf)) != -1) {
-                                try {
-                                    out.write(buf, 0, r);
-                                    out.flush();
-                                } catch (IOException e) {
-                                    proc.destroy();
-                                    break;
+                        // stdout pump
+                        Thread tOut = new Thread(() -> {
+                            try (InputStream pout = p.getInputStream()) {
+                                byte[] buf = new byte[8192];
+                                int r;
+                                while ((r = pout.read(buf)) != -1) {
+                                    try {
+                                        out.write(buf, 0, r);
+                                        out.flush();
+                                    } catch (IOException e) {
+                                        p.destroy();
+                                        break;
+                                    }
                                 }
-                            }
-                        } catch (Exception ignored) {}
-                    });
+                            } catch (Exception ignored) {}
+                        });
 
-                    inThread.start();
-                    outThread.start();
+                        tIn.start();
+                        tOut.start();
+                        tIn.join();
+                        tOut.join();
+                        p.waitFor();
+                    }
 
-                    inThread.join();
-                    outThread.join();
-
-                    proc.waitFor();
                     if (idx < n - 1) out.close();
 
                 } catch (Exception ignored) {
@@ -178,17 +173,16 @@ public class ExternalCommandExecutor {
         PrintWriter w = new PrintWriter(out, true);
 
         switch (cmd[0]) {
-
             case "echo":
                 if (cmd.length > 1)
-                    w.println(String.join(" ", Arrays.copyOfRange(cmd, 1, cmd.length)));
+                    w.println(String.join(" ",
+                            Arrays.copyOfRange(cmd, 1, cmd.length)));
                 else
                     w.println();
                 break;
 
             case "type":
                 if (cmd.length < 2) return;
-
                 String target = cmd[1];
                 if (BUILTINS.contains(target)) {
                     w.println(target + " is a shell builtin");
