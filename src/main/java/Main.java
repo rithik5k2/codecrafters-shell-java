@@ -19,6 +19,13 @@ public class Main {
         hs.add("pwd");
         hs.add("cd");
     }
+    public static boolean containsPipe(String[] tokens) {
+    for (String t : tokens) {
+        if (t.equals("|")) return true;
+    }
+    return false;
+}
+
 
     public static void main(String[] args) throws Exception {
 
@@ -113,7 +120,12 @@ public class Main {
                     break;
 
                 default:
-                    ExternalCommandExecutor.execute(parts, currentDirectory);
+                    if (containsPipe(parts)) {
+                        ExternalCommandExecutor.executePipeline(parts, currentDirectory);
+                    } else {
+                        ExternalCommandExecutor.execute(parts, currentDirectory);
+                    }
+
             }
         }
     }
