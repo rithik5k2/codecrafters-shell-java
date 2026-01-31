@@ -4,6 +4,8 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.jline.reader.*;
 import org.jline.reader.impl.DefaultParser;
@@ -15,12 +17,16 @@ public class Main {
     static HashSet<String> hs = new HashSet<>();
     static Path currentDirectory;
 
+    // ✅ HISTORY STORAGE
+    static List<String> history = new ArrayList<>();
+
     static {
         hs.add("echo");
         hs.add("exit");
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
+        hs.add("history"); // ✅ added
     }
 
     public static boolean containsPipe(String[] tokens) {
@@ -104,6 +110,9 @@ public class Main {
 
             if (input.trim().isEmpty()) continue;
 
+            // ✅ SAVE TO HISTORY
+            history.add(input);
+
             String[] parts = Tokenizer.tokenizeInput(input);
 
             // 🔑 PIPELINES FIRST (BUILTINS INCLUDED)
@@ -170,6 +179,12 @@ public class Main {
                         if (!found) {
                             System.out.println(cmd + ": not found");
                         }
+                    }
+                    break;
+
+                case "history":
+                    for (int i = 0; i < history.size(); i++) {
+                        System.out.printf("%5d  %s%n", i + 1, history.get(i));
                     }
                     break;
 
