@@ -21,7 +21,7 @@ public class Main {
         hs.add("type");
         hs.add("pwd");
         hs.add("cd");
-        hs.add("history"); // ✅ required
+        hs.add("history");
     }
 
     public static boolean containsPipe(String[] tokens) {
@@ -33,11 +33,9 @@ public class Main {
 
     // Used ONLY inside pipelines
     static void runBuiltin(String[] cmd, InputStream in, OutputStream out) throws Exception {
-
         PrintWriter writer = new PrintWriter(out, true);
 
         switch (cmd[0]) {
-
             case "echo":
                 writer.println(
                         cmd.length > 1
@@ -48,7 +46,6 @@ public class Main {
 
             case "type":
                 if (cmd.length < 2) return;
-
                 String target = cmd[1];
                 if (hs.contains(target)) {
                     writer.println(target + " is a shell builtin");
@@ -98,7 +95,7 @@ public class Main {
 
             if (input.trim().isEmpty()) continue;
 
-            // ✅ ADD TO HISTORY (both lists)
+            // ✅ ADD TO HISTORY (memory + JLine)
             history.add(input);
             reader.getHistory().add(input);
 
@@ -179,12 +176,23 @@ public class Main {
                             String line;
                             while ((line = br.readLine()) != null) {
                                 if (line.trim().isEmpty()) continue;
-
                                 history.add(line);
                                 reader.getHistory().add(line);
                             }
                         } catch (IOException e) {
                             System.out.println("history: cannot read file");
+                        }
+                        break;
+                    }
+
+                    // ✅ history -w <file>
+                    if (parts.length == 3 && parts[1].equals("-w")) {
+                        try (PrintWriter pw = new PrintWriter(new FileWriter(parts[2]))) {
+                            for (String h : history) {
+                                pw.println(h);
+                            }
+                        } catch (IOException e) {
+                            System.out.println("history: cannot write file");
                         }
                         break;
                     }
@@ -195,7 +203,6 @@ public class Main {
                     if (parts.length == 2) {
                         int n = Integer.parseInt(parts[1]);
                         int start = Math.max(0, total - n);
-
                         for (int i = start; i < total; i++) {
                             System.out.printf("%5d  %s%n", i + 1, history.get(i));
                         }
