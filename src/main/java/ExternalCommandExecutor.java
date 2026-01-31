@@ -7,7 +7,7 @@ public class ExternalCommandExecutor {
     private static final Set<String> BUILTINS =
             Set.of("echo", "type", "pwd", "cd", "exit");
 
-    // ---------------- NORMAL EXECUTION ----------------
+    // ================= NORMAL EXECUTION =================
     public static void execute(String[] tokens, Path currentDirectory) {
         try {
             ProcessBuilder pb = new ProcessBuilder(tokens);
@@ -21,10 +21,10 @@ public class ExternalCommandExecutor {
         }
     }
 
-    // ---------------- PIPELINE ENTRY ----------------
+    // ================= PIPELINE ENTRY =================
     public static void executePipeline(String[] tokens, Path currentDirectory) {
         try {
-            // Split pipeline
+            // ---- split commands ----
             List<String[]> commands = new ArrayList<>();
             List<String> cur = new ArrayList<>();
 
@@ -41,9 +41,10 @@ public class ExternalCommandExecutor {
             boolean hasBuiltin =
                     commands.stream().anyMatch(c -> BUILTINS.contains(c[0]));
 
-            // 🟢 FAST PATH: no builtins → OS pipeline
+            // 🟢 FAST PATH — NO BUILTINS
             if (!hasBuiltin) {
                 List<ProcessBuilder> builders = new ArrayList<>();
+
                 for (String[] cmd : commands) {
                     ProcessBuilder pb = new ProcessBuilder(cmd);
                     pb.directory(currentDirectory.toFile());
@@ -60,7 +61,7 @@ public class ExternalCommandExecutor {
                 return;
             }
 
-            // 🟡 BUILTINS PRESENT → THREADED PIPELINE
+            // 🟡 BUILTINS PRESENT
             runThreadedPipeline(commands, currentDirectory);
 
         } catch (Exception e) {
@@ -68,7 +69,7 @@ public class ExternalCommandExecutor {
         }
     }
 
-    // ---------------- THREADED PIPELINE ----------------
+    // ================= THREADED PIPELINE =================
     private static void runThreadedPipeline(
             List<String[]> commands,
             Path currentDirectory) throws Exception {
@@ -94,12 +95,14 @@ public class ExternalCommandExecutor {
             OutputStream out = (idx == n - 1) ? System.out : outs[idx];
 
             threads.add(new Thread(() -> {
-                Process p = null;
+                final Process[] p = new Process[1];
+
                 try {
                     if (builtin) {
                         runBuiltin(cmd, in, out);
+                        out.flush();
 
-                        // 🔑 drain stdin so upstream can finish
+                        // Drain input so upstream exits
                         if (idx != 0) {
                             byte[] buf = new byte[8192];
                             while (in.read(buf) != -1) {}
@@ -109,11 +112,12 @@ public class ExternalCommandExecutor {
                         ProcessBuilder pb = new ProcessBuilder(cmd);
                         pb.directory(currentDirectory.toFile());
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                        p = pb.start();
+
+                        p[0] = pb.start();
 
                         // stdin pump
                         Thread tIn = new Thread(() -> {
-                            try (OutputStream pin = p.getOutputStream()) {
+                            try (OutputStream pin = p[0].getOutputStream()) {
                                 byte[] buf = new byte[8192];
                                 int r;
                                 while ((r = in.read(buf)) != -1) {
@@ -121,7 +125,7 @@ public class ExternalCommandExecutor {
                                         pin.write(buf, 0, r);
                                         pin.flush();
                                     } catch (IOException e) {
-                                        p.destroy();
+                                        p[0].destroy(); // SIGPIPE
                                         break;
                                     }
                                 }
@@ -130,7 +134,7 @@ public class ExternalCommandExecutor {
 
                         // stdout pump
                         Thread tOut = new Thread(() -> {
-                            try (InputStream pout = p.getInputStream()) {
+                            try (InputStream pout = p[0].getInputStream()) {
                                 byte[] buf = new byte[8192];
                                 int r;
                                 while ((r = pout.read(buf)) != -1) {
@@ -138,7 +142,7 @@ public class ExternalCommandExecutor {
                                         out.write(buf, 0, r);
                                         out.flush();
                                     } catch (IOException e) {
-                                        p.destroy();
+                                        p[0].destroy();
                                         break;
                                     }
                                 }
@@ -149,13 +153,13 @@ public class ExternalCommandExecutor {
                         tOut.start();
                         tIn.join();
                         tOut.join();
-                        p.waitFor();
+                        p[0].waitFor();
                     }
 
                     if (idx < n - 1) out.close();
 
                 } catch (Exception ignored) {
-                    if (p != null) p.destroy();
+                    if (p[0] != null) p[0].destroy();
                 }
             }));
         }
@@ -164,7 +168,7 @@ public class ExternalCommandExecutor {
         for (Thread t : threads) t.join();
     }
 
-    // ---------------- BUILTIN EXECUTION ----------------
+    // ================= BUILTIN EXECUTION =================
     private static void runBuiltin(
             String[] cmd,
             InputStream in,
@@ -173,6 +177,7 @@ public class ExternalCommandExecutor {
         PrintWriter w = new PrintWriter(out, true);
 
         switch (cmd[0]) {
+
             case "echo":
                 if (cmd.length > 1)
                     w.println(String.join(" ",
@@ -201,5 +206,7 @@ public class ExternalCommandExecutor {
                 }
                 break;
         }
+
+        w.flush();
     }
 }
