@@ -31,7 +31,8 @@ public class Main {
 
     public static boolean containsPipe(String[] tokens) {
         for (String t : tokens) {
-            if (t.equals("|")) return true;
+            if (t.equals("|"))
+                return true;
         }
         return false;
     }
@@ -53,7 +54,8 @@ public class Main {
                 break;
 
             case "type":
-                if (cmd.length < 2) return;
+                if (cmd.length < 2)
+                    return;
 
                 String target = cmd[1];
                 if (hs.contains(target)) {
@@ -108,7 +110,8 @@ public class Main {
                 break;
             }
 
-            if (input.trim().isEmpty()) continue;
+            if (input.trim().isEmpty())
+                continue;
 
             // ✅ SAVE TO HISTORY
             history.add(input);
@@ -156,7 +159,8 @@ public class Main {
                     break;
 
                 case "type":
-                    if (parts.length < 2) break;
+                    if (parts.length < 2)
+                        break;
 
                     String cmd = parts[1];
                     if (hs.contains(cmd)) {
@@ -183,8 +187,20 @@ public class Main {
                     break;
 
                 case "history":
-                    for (int i = 0; i < history.size(); i++) {
-                        System.out.printf("%5d  %s%n", i + 1, history.get(i));
+                    int total = history.size();
+
+                    if (parts.length == 1) {
+                        // full history
+                        for (int i = 0; i < total; i++) {
+                            System.out.printf("%5d  %s%n", i + 1, history.get(i));
+                        }
+                    } else {
+                        int n = Integer.parseInt(parts[1]);
+                        int start = Math.max(0, total - n);
+
+                        for (int i = start; i < total; i++) {
+                            System.out.printf("%5d  %s%n", i + 1, history.get(i));
+                        }
                     }
                     break;
 
