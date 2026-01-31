@@ -24,6 +24,7 @@ public class ExternalCommandExecutor {
     // ================= PIPELINE ENTRY =================
     public static void executePipeline(String[] tokens, Path currentDirectory) {
         try {
+            // ---- split commands ----
             List<String[]> commands = new ArrayList<>();
             List<String> cur = new ArrayList<>();
 
@@ -40,9 +41,10 @@ public class ExternalCommandExecutor {
             boolean hasBuiltin =
                     commands.stream().anyMatch(c -> BUILTINS.contains(c[0]));
 
-            // 🟢 Fast path: no builtins → OS pipeline
+            // 🟢 FAST PATH — NO BUILTINS
             if (!hasBuiltin) {
                 List<ProcessBuilder> builders = new ArrayList<>();
+
                 for (String[] cmd : commands) {
                     ProcessBuilder pb = new ProcessBuilder(cmd);
                     pb.directory(currentDirectory.toFile());
@@ -59,7 +61,7 @@ public class ExternalCommandExecutor {
                 return;
             }
 
-            // 🟡 Builtins present
+            // 🟡 BUILTINS PRESENT
             runThreadedPipeline(commands, currentDirectory);
 
         } catch (Exception e) {
@@ -100,7 +102,7 @@ public class ExternalCommandExecutor {
                         runBuiltin(cmd, in, out);
                         out.flush();
 
-                        // Drain upstream so it can terminate
+                        // Drain input so upstream exits
                         if (idx != 0) {
                             byte[] buf = new byte[8192];
                             while (in.read(buf) != -1) {}
@@ -113,31 +115,24 @@ public class ExternalCommandExecutor {
 
                         p[0] = pb.start();
 
-                        // ✅ IMPORTANT FIX:
-                        // First command must NOT read System.in
-                        if (idx != 0) {
-                            Thread tIn = new Thread(() -> {
-                                try (OutputStream pin = p[0].getOutputStream()) {
-                                    byte[] buf = new byte[8192];
-                                    int r;
-                                    while ((r = in.read(buf)) != -1) {
-                                        try {
-                                            pin.write(buf, 0, r);
-                                            pin.flush();
-                                        } catch (IOException e) {
-                                            p[0].destroy();
-                                            break;
-                                        }
+                        // stdin pump
+                        Thread tIn = new Thread(() -> {
+                            try (OutputStream pin = p[0].getOutputStream()) {
+                                byte[] buf = new byte[8192];
+                                int r;
+                                while ((r = in.read(buf)) != -1) {
+                                    try {
+                                        pin.write(buf, 0, r);
+                                        pin.flush();
+                                    } catch (IOException e) {
+                                        p[0].destroy(); // SIGPIPE
+                                        break;
                                     }
-                                } catch (Exception ignored) {}
-                            });
-                            tIn.start();
-                            tIn.join();
-                        } else {
-                            // Close stdin for first process
-                            p[0].getOutputStream().close();
-                        }
+                                }
+                            } catch (Exception ignored) {}
+                        });
 
+                        // stdout pump
                         Thread tOut = new Thread(() -> {
                             try (InputStream pout = p[0].getInputStream()) {
                                 byte[] buf = new byte[8192];
@@ -154,7 +149,9 @@ public class ExternalCommandExecutor {
                             } catch (Exception ignored) {}
                         });
 
+                        tIn.start();
                         tOut.start();
+                        tIn.join();
                         tOut.join();
                         p[0].waitFor();
                     }
@@ -180,6 +177,7 @@ public class ExternalCommandExecutor {
         PrintWriter w = new PrintWriter(out, true);
 
         switch (cmd[0]) {
+
             case "echo":
                 if (cmd.length > 1)
                     w.println(String.join(" ",
@@ -208,6 +206,7 @@ public class ExternalCommandExecutor {
                 }
                 break;
         }
+
         w.flush();
     }
 }
